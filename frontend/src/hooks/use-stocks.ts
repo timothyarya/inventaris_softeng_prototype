@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/apiClient";
 import { toQueryString } from "@/lib/query";
-import type { Paginated, StockRow } from "@/lib/types";
+import type { Paginated, StockListResponse, StockRow } from "@/lib/types";
 
 export type StockListParams = {
   page: number;
@@ -19,7 +19,7 @@ export type StockListParams = {
 export function useStocks(params: StockListParams, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["stocks", "list", params],
-    queryFn: () => api<Paginated<StockRow>>(`/stocks${toQueryString(params)}`),
+    queryFn: () => api<StockListResponse>(`/stocks${toQueryString(params)}`),
     placeholderData: keepPreviousData,
     enabled: options.enabled ?? true,
   });

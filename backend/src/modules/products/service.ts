@@ -9,7 +9,7 @@ const productInclude = { category: { select: { id: true, name: true } } } as con
 
 type ProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
 
-function toDto(p: ProductRow) {
+function toDto(p: ProductRow, includeCost: boolean) {
   return {
     id: p.id,
     sku: p.sku,
@@ -18,6 +18,7 @@ function toDto(p: ProductRow) {
     category: p.category,
     unit: p.unit,
     minStock: p.minStock,
+    ...(includeCost ? { costPrice: p.costPrice } : {}),
     isActive: p.isActive,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
@@ -74,13 +75,14 @@ export async function listProducts(query: ListProductsQuery, user: AuthUser) {
     }),
     prisma.product.count({ where }),
   ]);
-  return { data: rows.map(toDto), meta: pageMeta(query, total) };
+  const includeCost = user.role !== "PEGAWAI_CABANG";
+  return { data: rows.map((r) => toDto(r, includeCost)), meta: pageMeta(query, total) };
 }
 
 export async function getProduct(id: number) {
   const product = await prisma.product.findUnique({ where: { id }, include: productInclude });
   if (!product) throw notFound("Produk tidak ditemukan.");
-  return toDto(product);
+  return toDto(product, true);
 }
 
 export async function createProduct(input: CreateProductInput) {
@@ -92,11 +94,12 @@ export async function createProduct(input: CreateProductInput) {
       name: input.name,
       unit: input.unit,
       minStock: input.minStock,
+      costPrice: input.costPrice,
       categoryId: input.categoryId,
     },
     include: productInclude,
   });
-  return toDto(created);
+  return toDto(created, true);
 }
 
 export async function updateProduct(id: number, input: UpdateProductInput) {
@@ -109,7 +112,7 @@ export async function updateProduct(id: number, input: UpdateProductInput) {
     data: input,
     include: productInclude,
   });
-  return toDto(updated);
+  return toDto(updated, true);
 }
 
 export async function setProductActive(id: number, isActive: boolean) {
@@ -127,7 +130,7 @@ export async function setProductActive(id: number, isActive: boolean) {
       data: { isActive },
       include: productInclude,
     });
-    return toDto(updated);
+    return toDto(updated, true);
   });
 }
 

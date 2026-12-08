@@ -18,10 +18,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCreateStockIn } from "@/hooks/use-stock-ins";
 import { useAllActiveProducts } from "@/hooks/use-products";
 import { getErrorMessage } from "@/lib/apiClient";
-import { formatNumber, todayJakarta } from "@/lib/format";
+import { formatNumber, formatRupiah, todayJakarta } from "@/lib/format";
 import { MAX_ITEMS, stockInSchema, type StockInFormValues } from "./stock-in-schema";
 
-const emptyItem = { productId: "", qty: undefined as unknown as number };
+const emptyItem = {
+  productId: "",
+  qty: undefined as unknown as number,
+  unitCost: 0,
+};
 
 export function StockInCreate() {
   const router = useRouter();
@@ -33,6 +37,7 @@ export function StockInCreate() {
     register,
     handleSubmit,
     control,
+    setValue,
     formState: { errors },
   } = useForm<StockInFormValues>({
     resolver: zodResolver(stockInSchema),
@@ -41,6 +46,7 @@ export function StockInCreate() {
       supplierName: "",
       invoiceNo: "",
       note: "",
+      updateProductCost: true,
       items: [emptyItem],
     },
   });
@@ -53,6 +59,11 @@ export function StockInCreate() {
     (sum, i) => sum + (Number.isFinite(i?.qty) ? Number(i.qty) : 0),
     0,
   );
+  const totalValue = (items ?? []).reduce((sum, i) => {
+    const q = Number.isFinite(i?.qty) ? Number(i.qty) : 0;
+    const c = Number.isFinite(i?.unitCost) ? Number(i.unitCost) : 0;
+    return sum + q * c;
+  }, 0);
 
   const submit = async (values: StockInFormValues) => {
     try {
@@ -61,7 +72,12 @@ export function StockInCreate() {
         supplierName: values.supplierName,
         invoiceNo: values.invoiceNo || null,
         note: values.note || null,
-        items: values.items.map((i) => ({ productId: Number(i.productId), qty: i.qty })),
+        updateProductCost: values.updateProductCost,
+        items: values.items.map((i) => ({
+          productId: Number(i.productId),
+          qty: i.qty,
+          unitCost: i.unitCost,
+        })),
       });
       toast.success(`Stok masuk ${doc.docNo} berhasil disimpan.`);
       router.push(`/stok-masuk/${doc.id}`);
@@ -138,12 +154,18 @@ export function StockInCreate() {
               </p>
             )}
             {fields.map((field, index) => {
-              const selected = productById.get(items?.[index]?.productId ?? "");
+              const rowItem = items?.[index];
+              const selected = productById.get(rowItem?.productId ?? "");
               const rowErrors = errors.items?.[index];
+              const productReg = register(`items.${index}.productId`);
+              const rowSubtotal =
+                Number.isFinite(rowItem?.qty) && Number.isFinite(rowItem?.unitCost)
+                  ? Number(rowItem.qty) * Number(rowItem.unitCost)
+                  : null;
               return (
                 <div
                   key={field.id}
-                  className="grid items-start gap-2 sm:grid-cols-[1fr_9rem_auto]"
+                  className="grid items-start gap-2 sm:grid-cols-[1fr_8rem_10rem_auto]"
                   data-testid="item-row"
                 >
                   <div className="space-y-1">
@@ -151,7 +173,16 @@ export function StockInCreate() {
                       aria-label={`Produk item ${index + 1}`}
                       disabled={products.isPending}
                       aria-invalid={rowErrors?.productId ? true : undefined}
-                      {...register(`items.${index}.productId`)}
+                      {...productReg}
+                      onChange={(e) => {
+                        void productReg.onChange(e);
+                        const p = productById.get(e.target.value);
+                        if (p && p.costPrice !== undefined) {
+                          setValue(`items.${index}.unitCost`, p.costPrice, {
+                            shouldValidate: true,
+                          });
+                        }
+                      }}
                     >
                       <NativeSelectOption value="">
                         {products.isPending ? "Memuat produk…" : "Pilih produk"}
@@ -161,9 +192,7 @@ export function StockInCreate() {
                           key={p.id}
                           value={String(p.id)}
                           // Produk yang sudah dipilih di baris lain tidak ditawarkan lagi.
-                          disabled={
-                            chosen.has(String(p.id)) && items?.[index]?.productId !== String(p.id)
-                          }
+                          disabled={chosen.has(String(p.id)) && rowItem?.productId !== String(p.id)}
                         >
                           {p.sku} — {p.name}
                         </NativeSelectOption>
@@ -191,6 +220,26 @@ export function StockInCreate() {
                       <p className="text-destructive text-sm">{rowErrors.qty.message}</p>
                     )}
                   </div>
+                  <div className="space-y-1">
+                    <Input
+                      type="number"
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      placeholder="Harga (Rp)"
+                      aria-label={`Harga satuan item ${index + 1}`}
+                      aria-invalid={rowErrors?.unitCost ? true : undefined}
+                      {...register(`items.${index}.unitCost`, { valueAsNumber: true })}
+                    />
+                    {rowSubtotal !== null && rowSubtotal >= 0 && (
+                      <p className="text-muted-foreground text-xs tabular-nums">
+                        Subtotal {formatRupiah(rowSubtotal)}
+                      </p>
+                    )}
+                    {rowErrors?.unitCost && (
+                      <p className="text-destructive text-sm">{rowErrors.unitCost.message}</p>
+                    )}
+                  </div>
                   <Button
                     type="button"
                     variant="ghost"
@@ -212,6 +261,15 @@ export function StockInCreate() {
               <p className="text-destructive text-sm">{errors.items.root.message}</p>
             )}
 
+            <label className="flex items-center gap-2 pt-1 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                {...register("updateProductCost")}
+              />
+              <span>Perbarui harga modal produk jika harga beli berbeda</span>
+            </label>
+
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <Button
                 type="button"
@@ -222,9 +280,10 @@ export function StockInCreate() {
                 <Plus />
                 Tambah item
               </Button>
-              <p className="text-sm">
+              <p className="text-sm tabular-nums">
                 {formatNumber(fields.length)} item · total qty{" "}
-                <span className="font-semibold">{formatNumber(totalQty)}</span>
+                <span className="font-semibold">{formatNumber(totalQty)}</span> · total nilai{" "}
+                <span className="font-semibold">{formatRupiah(totalValue)}</span>
               </p>
             </div>
           </CardContent>
@@ -249,7 +308,8 @@ export function StockInCreate() {
           <div className="space-y-2">
             <p>
               {pending ? formatNumber(pending.items.length) : 0} item dengan total qty{" "}
-              {formatNumber(totalQty)} akan menambah stok gudang utama.
+              {formatNumber(totalQty)} dan total nilai <strong>{formatRupiah(totalValue)}</strong>{" "}
+              akan menambah stok gudang utama.
             </p>
             <p>Dokumen yang sudah disimpan bersifat final: tidak dapat diubah atau dihapus.</p>
           </div>

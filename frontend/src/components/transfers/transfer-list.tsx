@@ -16,7 +16,7 @@ import type { TransferStatus } from "@/lib/types";
 import { transferColumns } from "./transfer-columns";
 import { TRANSFER_STATUS_LABEL, tabClass } from "./transfer-status";
 
-const columns = transferColumns({ showBranch: true });
+const columns = transferColumns({ showBranch: true, showValue: true });
 
 const STATUS_ORDER: TransferStatus[] = [
   "DIAJUKAN",

@@ -23,9 +23,7 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  allowedDevOrigins: [
-    "*.ngrok-free.app", "*.ngrok-free.dev"
-  ],
+  allowedDevOrigins: ["*.ngrok-free.app", "*.ngrok-free.dev"],
 };
 
 export default nextConfig;

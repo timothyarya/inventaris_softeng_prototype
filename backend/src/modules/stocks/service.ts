@@ -19,6 +19,7 @@ type StockRow = {
   product_name: string;
   unit: string;
   min_stock: number;
+  cost_price: number;
   product_is_active: boolean;
   category_name: string | null;
   qty: number;
@@ -78,18 +79,24 @@ export async function listStocks(query: ListStocksQuery, user: AuthUser) {
     LEFT JOIN categories c ON c.id = p.category_id
     WHERE ${where}`;
 
+  const includeCost = user.role !== "PEGAWAI_CABANG";
   const offset = (query.page - 1) * query.pageSize;
-  const [rows, count] = await Promise.all([
+  const [rows, count, valueRows] = await Promise.all([
     prisma.$queryRaw<StockRow[]>`
       SELECT b.id AS branch_id, b.code AS branch_code, b.name AS branch_name,
              b.is_main AS branch_is_main, b.is_active AS branch_is_active,
              p.id AS product_id, p.sku, p.name AS product_name, p.unit, p.min_stock,
-             p.is_active AS product_is_active, c.name AS category_name,
+             p.cost_price, p.is_active AS product_is_active, c.name AS category_name,
              COALESCE(bs.qty, 0)::int AS qty
       ${from}
       ORDER BY b.is_main DESC, b.code ASC, p.sku ASC
       LIMIT ${query.pageSize} OFFSET ${offset}`,
     prisma.$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total ${from}`,
+    includeCost
+      ? prisma.$queryRaw<{ total_value: bigint | string }[]>`
+          SELECT COALESCE(SUM(COALESCE(bs.qty, 0)::bigint * p.cost_price::bigint), 0)::bigint AS total_value
+          ${from}`
+      : Promise.resolve(null),
   ]);
 
   const data = rows.map((r) => ({
@@ -106,12 +113,18 @@ export async function listStocks(query: ListStocksQuery, user: AuthUser) {
       name: r.product_name,
       unit: r.unit,
       minStock: r.min_stock,
+      ...(includeCost ? { costPrice: r.cost_price } : {}),
       isActive: r.product_is_active,
       category: r.category_name,
     },
     qty: r.qty,
+    ...(includeCost ? { stockValue: r.qty * r.cost_price } : {}),
     status: stockStatus(r.qty, r.min_stock, r.product_is_active),
   }));
 
-  return { data, meta: pageMeta(query, count[0]?.total ?? 0) };
+  return {
+    data,
+    meta: pageMeta(query, count[0]?.total ?? 0),
+    ...(includeCost ? { summary: { totalValue: Number(valueRows?.[0]?.total_value ?? 0) } } : {}),
+  };
 }

@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/table";
 import { useStockIn } from "@/hooks/use-stock-ins";
 import { getErrorMessage } from "@/lib/apiClient";
-import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
+import { formatDate, formatDateTime, formatNumber, formatRupiah } from "@/lib/format";
 
 export function StockInDetail() {
   const params = useParams<{ id: string }>();
@@ -94,6 +94,8 @@ export function StockInDetail() {
                   <TableHead>SKU</TableHead>
                   <TableHead>Produk</TableHead>
                   <TableHead className="text-right">Qty</TableHead>
+                  <TableHead className="text-right">Harga Satuan</TableHead>
+                  <TableHead className="text-right">Subtotal</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -108,16 +110,26 @@ export function StockInDetail() {
                     <TableCell className="text-right">
                       {formatNumber(item.qty)} {item.product.unit}
                     </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {item.unitCost !== null ? formatRupiah(item.unitCost) : "—"}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {item.subtotal !== null ? formatRupiah(item.subtotal) : "—"}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
               <TableFooter>
                 <TableRow>
                   <TableCell colSpan={2} className="font-medium">
-                    Total qty
+                    Total
                   </TableCell>
                   <TableCell className="text-right font-semibold">
                     {formatNumber(doc.totalQty)}
+                  </TableCell>
+                  <TableCell />
+                  <TableCell className="text-right font-semibold tabular-nums">
+                    {doc.totalCost !== null ? formatRupiah(doc.totalCost) : "—"}
                   </TableCell>
                 </TableRow>
               </TableFooter>

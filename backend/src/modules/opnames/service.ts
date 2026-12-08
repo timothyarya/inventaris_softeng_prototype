@@ -41,10 +41,17 @@ const listInclude = {
   branch: { select: branchSelect },
   createdBy: { select: userSelect },
   verifiedBy: { select: userSelect },
-  items: { select: { difference: true } },
+  items: { select: { difference: true, unitCost: true } },
 } as const;
 
 type ListRow = Prisma.StockOpnameGetPayload<{ include: typeof listInclude }>;
+
+const isAdmin = (user: AuthUser) => user.role !== "PEGAWAI_CABANG";
+
+function differenceValueSummary(items: { difference: number; unitCost: number | null }[]) {
+  if (items.every((i) => i.unitCost === null)) return null;
+  return items.reduce((acc, i) => acc + i.difference * (i.unitCost ?? 0), 0);
+}
 
 /** Ringkasan item; dipakai DTO daftar maupun detail. */
 function summaryOf(items: { difference: number }[]) {
@@ -55,7 +62,7 @@ function summaryOf(items: { difference: number }[]) {
   };
 }
 
-function toListDto(row: ListRow) {
+function toListDto(row: ListRow, includeCost: boolean) {
   return {
     id: row.id,
     docNo: row.docNo,
@@ -68,6 +75,7 @@ function toListDto(row: ListRow) {
     verifiedBy: row.verifiedBy,
     verifiedAt: row.verifiedAt,
     ...summaryOf(row.items),
+    ...(includeCost ? { totalDifferenceValue: differenceValueSummary(row.items) } : {}),
   };
 }
 
@@ -77,6 +85,7 @@ function canVerify(row: DetailRow, user: AuthUser) {
 }
 
 function toDetailDto(row: DetailRow, user: AuthUser) {
+  const includeCost = isAdmin(user);
   return {
     id: row.id,
     docNo: row.docNo,
@@ -93,12 +102,19 @@ function toDetailDto(row: DetailRow, user: AuthUser) {
     verifierRoles: verifierRolesFor(row.createdBy.role),
     canVerify: canVerify(row, user),
     ...summaryOf(row.items),
+    ...(includeCost ? { totalDifferenceValue: differenceValueSummary(row.items) } : {}),
     items: row.items.map((i) => ({
       id: i.id,
       product: i.product,
       qtySystem: i.qtySystem,
       qtyPhysical: i.qtyPhysical,
       difference: i.difference,
+      ...(includeCost
+        ? {
+            unitCost: i.unitCost,
+            differenceValue: i.unitCost !== null ? i.difference * i.unitCost : null,
+          }
+        : {}),
       remark: i.remark,
     })),
   };
@@ -230,7 +246,8 @@ export async function listOpnames(query: ListOpnamesQuery, user: AuthUser) {
     }),
     prisma.stockOpname.count({ where }),
   ]);
-  return { data: rows.map(toListDto), meta: pageMeta(query, total) };
+  const includeCost = isAdmin(user);
+  return { data: rows.map((r) => toListDto(r, includeCost)), meta: pageMeta(query, total) };
 }
 
 export async function getOpname(id: number, user: AuthUser) {
@@ -267,7 +284,7 @@ export async function createOpname(input: CreateOpnameInput, user: AuthUser) {
     const productIds = input.items.map((i) => i.productId);
     const products = await tx.product.findMany({
       where: { id: { in: productIds } },
-      select: { id: true, sku: true, name: true, isActive: true },
+      select: { id: true, sku: true, name: true, isActive: true, costPrice: true },
     });
     const byId = new Map(products.map((p) => [p.id, p]));
     for (const pid of productIds) {
@@ -304,6 +321,7 @@ export async function createOpname(input: CreateOpnameInput, user: AuthUser) {
               qtySystem,
               qtyPhysical: i.qtyPhysical,
               difference: i.qtyPhysical - qtySystem,
+              unitCost: byId.get(i.productId)!.costPrice,
               remark: i.remark ?? null,
             };
           }),

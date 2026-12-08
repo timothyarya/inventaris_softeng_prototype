@@ -10,6 +10,24 @@ export function formatNumber(value: number): string {
   return new Intl.NumberFormat("id-ID").format(value);
 }
 
+const rupiahFormatter = new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  maximumFractionDigits: 0,
+});
+
+/** Format Rupiah tanpa desimal (mis. Rp12.500). */
+export function formatRupiah(value: number): string {
+  return rupiahFormatter.format(value);
+}
+
+/** Format Rupiah bertanda (+/-) untuk selisih nilai. */
+export function formatSignedRupiah(value: number): string {
+  if (value > 0) return `+${formatRupiah(value)}`;
+  if (value < 0) return `−${formatRupiah(Math.abs(value))}`;
+  return formatRupiah(0);
+}
+
 /** Tanggal dan jam di zona Asia/Jakarta (bagian 5.6 dan 10). */
 export function formatDateTime(iso: string): string {
   return new Intl.DateTimeFormat("id-ID", {

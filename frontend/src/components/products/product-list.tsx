@@ -12,7 +12,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useAllCategories } from "@/hooks/use-categories";
 import { useDebouncedValue } from "@/hooks/use-debounce";
 import { useProducts } from "@/hooks/use-products";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, formatRupiah } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
 const columns: Column<Product>[] = [
@@ -27,6 +27,11 @@ const columns: Column<Product>[] = [
   },
   { header: "Kategori", cell: (p) => p.category?.name ?? "—" },
   { header: "Satuan", cell: (p) => p.unit },
+  {
+    header: "Harga modal",
+    className: "text-right tabular-nums",
+    cell: (p) => (p.costPrice !== undefined ? formatRupiah(p.costPrice) : "—"),
+  },
   { header: "Stok min.", className: "text-right", cell: (p) => formatNumber(p.minStock) },
   { header: "Status", cell: (p) => <ActiveBadge active={p.isActive} /> },
 ];

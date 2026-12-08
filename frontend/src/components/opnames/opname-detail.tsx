@@ -24,7 +24,14 @@ import { useMe } from "@/hooks/use-auth";
 import { useApproveOpname, useOpname, useRejectOpname } from "@/hooks/use-opnames";
 import { getErrorMessage } from "@/lib/apiClient";
 import { ROLE_LABEL, type Role } from "@/lib/auth";
-import { formatBranch, formatDate, formatDateTime, formatNumber } from "@/lib/format";
+import {
+  formatBranch,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  formatRupiah,
+  formatSignedRupiah,
+} from "@/lib/format";
 import type { OpnameDetail } from "@/lib/types";
 import { OpnameStatusBadge, differenceClass, formatDifference } from "./opname-status";
 
@@ -183,6 +190,8 @@ function Content({ opname: o, role }: { opname: OpnameDetail; role: Role }) {
                   <TableHead className="text-right">Sistem</TableHead>
                   <TableHead className="text-right">Fisik</TableHead>
                   <TableHead className="text-right">Selisih</TableHead>
+                  {isAdmin && <TableHead className="text-right">Harga Satuan</TableHead>}
+                  {isAdmin && <TableHead className="text-right">Nilai Selisih</TableHead>}
                   <TableHead>Keterangan</TableHead>
                 </TableRow>
               </TableHeader>
@@ -211,6 +220,26 @@ function Content({ opname: o, role }: { opname: OpnameDetail; role: Role }) {
                     <TableCell className={`text-right ${differenceClass(item.difference)}`}>
                       {formatDifference(item.difference)}
                     </TableCell>
+                    {isAdmin && (
+                      <TableCell className="text-right tabular-nums">
+                        {item.unitCost !== undefined && item.unitCost !== null
+                          ? formatRupiah(item.unitCost)
+                          : "—"}
+                      </TableCell>
+                    )}
+                    {isAdmin && (
+                      <TableCell
+                        className={`text-right tabular-nums ${
+                          item.differenceValue !== undefined && item.differenceValue !== null
+                            ? differenceClass(item.differenceValue)
+                            : "text-muted-foreground"
+                        }`}
+                      >
+                        {item.differenceValue !== undefined && item.differenceValue !== null
+                          ? formatSignedRupiah(item.differenceValue)
+                          : "—"}
+                      </TableCell>
+                    )}
                     <TableCell className="whitespace-pre-wrap">{item.remark ?? "—"}</TableCell>
                   </TableRow>
                 ))}
@@ -231,6 +260,20 @@ function Content({ opname: o, role }: { opname: OpnameDetail; role: Role }) {
                   >
                     {formatDifference(o.totalDifference)}
                   </TableCell>
+                  {isAdmin && <TableCell />}
+                  {isAdmin && (
+                    <TableCell
+                      className={`text-right font-semibold tabular-nums ${
+                        o.totalDifferenceValue !== undefined && o.totalDifferenceValue !== null
+                          ? differenceClass(o.totalDifferenceValue)
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {o.totalDifferenceValue !== undefined && o.totalDifferenceValue !== null
+                        ? formatSignedRupiah(o.totalDifferenceValue)
+                        : "—"}
+                    </TableCell>
+                  )}
                   <TableCell />
                 </TableRow>
               </TableFooter>
@@ -248,8 +291,11 @@ function Content({ opname: o, role }: { opname: OpnameDetail; role: Role }) {
             <p>
               Stok <strong>{formatBranch(o.branch)}</strong> akan disesuaikan untuk{" "}
               <strong>{formatNumber(diffItems.length)}</strong> produk yang berselisih (total{" "}
-              {formatDifference(o.totalDifference)}). Selisih ditambahkan ke stok saat ini dan
-              dicatat di riwayat stok.
+              {formatDifference(o.totalDifference)}
+              {isAdmin && o.totalDifferenceValue !== undefined && o.totalDifferenceValue !== null
+                ? `, nilai ${formatSignedRupiah(o.totalDifferenceValue)}`
+                : ""}
+              ). Selisih ditambahkan ke stok saat ini dan dicatat di riwayat stok.
             </p>
             <p>Tindakan ini tidak dapat dibatalkan.</p>
           </div>

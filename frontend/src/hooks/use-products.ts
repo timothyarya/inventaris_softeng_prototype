@@ -18,6 +18,7 @@ export type ProductInput = {
   name: string;
   unit: string;
   minStock: number;
+  costPrice: number;
   categoryId: number | null;
 };
 
@@ -43,8 +44,11 @@ function useInvalidateProducts() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["products"] }),
       queryClient.invalidateQueries({ queryKey: ["categories"] }),
-      // Stok menampilkan SKU, stok minimum, dan status produk.
+      // Stok, cabang, dashboard, dan laporan menampilkan harga modal / nilai stok produk.
       queryClient.invalidateQueries({ queryKey: ["stocks"] }),
+      queryClient.invalidateQueries({ queryKey: ["branches"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      queryClient.invalidateQueries({ queryKey: ["reports"] }),
     ]);
 }
 

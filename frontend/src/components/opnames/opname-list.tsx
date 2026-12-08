@@ -13,7 +13,13 @@ import { useMe } from "@/hooks/use-auth";
 import { useBranches } from "@/hooks/use-branches";
 import { useDebouncedValue } from "@/hooks/use-debounce";
 import { useOpnames } from "@/hooks/use-opnames";
-import { formatBranch, formatDate, formatDateTime, formatNumber } from "@/lib/format";
+import {
+  formatBranch,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  formatSignedRupiah,
+} from "@/lib/format";
 import type { OpnameStatus, OpnameSummary } from "@/lib/types";
 import {
   OPNAME_STATUS_LABEL,
@@ -60,21 +66,35 @@ function opnameColumns(showBranch: boolean): Column<OpnameSummary>[] {
         </span>
       ),
     },
-    {
-      header: "Diverifikasi",
+  );
+  if (showBranch) {
+    columns.push({
+      header: "Nilai selisih",
+      className: "text-right tabular-nums",
       cell: (o) =>
-        o.verifiedBy && o.verifiedAt ? (
-          <span>
-            {o.verifiedBy.name}
-            <span className="text-muted-foreground block text-xs">
-              {formatDateTime(o.verifiedAt)}
-            </span>
+        o.totalDifferenceValue !== undefined && o.totalDifferenceValue !== null ? (
+          <span className={differenceClass(o.totalDifferenceValue)}>
+            {formatSignedRupiah(o.totalDifferenceValue)}
           </span>
         ) : (
           "—"
         ),
-    },
-  );
+    });
+  }
+  columns.push({
+    header: "Diverifikasi",
+    cell: (o) =>
+      o.verifiedBy && o.verifiedAt ? (
+        <span>
+          {o.verifiedBy.name}
+          <span className="text-muted-foreground block text-xs">
+            {formatDateTime(o.verifiedAt)}
+          </span>
+        </span>
+      ) : (
+        "—"
+      ),
+  });
   return columns;
 }
 

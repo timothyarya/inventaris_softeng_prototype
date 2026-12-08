@@ -21,7 +21,7 @@ import { useBranchStockMap } from "@/hooks/use-stocks";
 import { useCreateDirect, useCreateRequest } from "@/hooks/use-transfers";
 import { useMe } from "@/hooks/use-auth";
 import { getErrorMessage } from "@/lib/apiClient";
-import { formatBranch, formatNumber } from "@/lib/format";
+import { formatBranch, formatNumber, formatRupiah } from "@/lib/format";
 import { MAX_ITEMS, transferFormSchema, type TransferFormValues } from "./transfer-schema";
 
 const emptyItem = { productId: "", qty: undefined as unknown as number };
@@ -68,6 +68,13 @@ export function TransferCreate({ mode }: { mode: "request" | "direct" }) {
     (sum, i) => sum + (Number.isFinite(i?.qty) ? Number(i.qty) : 0),
     0,
   );
+  const totalValue = direct
+    ? (items ?? []).reduce((sum, i) => {
+        const p = productById.get(i?.productId ?? "");
+        const q = Number.isFinite(i?.qty) ? Number(i.qty) : 0;
+        return sum + q * (p?.costPrice ?? 0);
+      }, 0)
+    : 0;
   const destinations = (activeBranches.data?.data ?? []).filter((b) => !b.isMain);
   const destination = direct
     ? destinations.find((b) => String(b.id) === toBranchId)
@@ -215,6 +222,15 @@ export function TransferCreate({ mode }: { mode: "request" | "direct" }) {
                         data-testid="warehouse-stock"
                       >
                         Stok gudang: {formatNumber(available)} {selected.unit}
+                        {selected.costPrice !== undefined && (
+                          <>
+                            {" "}
+                            · Harga modal {formatRupiah(selected.costPrice)}
+                            {Number.isFinite(rowQty) && rowQty > 0 && (
+                              <> · Subtotal {formatRupiah(rowQty * selected.costPrice)}</>
+                            )}
+                          </>
+                        )}
                         {over && " — jumlah melebihi stok"}
                       </p>
                     )}
@@ -271,9 +287,15 @@ export function TransferCreate({ mode }: { mode: "request" | "direct" }) {
                 <Plus />
                 Tambah item
               </Button>
-              <p className="text-sm">
+              <p className="text-sm tabular-nums">
                 {formatNumber(fields.length)} item · total qty{" "}
                 <span className="font-semibold">{formatNumber(totalQty)}</span>
+                {direct && (
+                  <>
+                    {" "}
+                    · total nilai <span className="font-semibold">{formatRupiah(totalValue)}</span>
+                  </>
+                )}
               </p>
             </div>
           </CardContent>
@@ -299,6 +321,7 @@ export function TransferCreate({ mode }: { mode: "request" | "direct" }) {
             <p>
               {pending ? formatNumber(pending.items.length) : 0} item dengan total qty{" "}
               {formatNumber(totalQty)}
+              {direct ? ` senilai ${formatRupiah(totalValue)}` : ""}
               {destination ? ` untuk ${formatBranch(destination)}` : ""}.
             </p>
             {direct ? (

@@ -981,3 +981,22 @@ Keputusan di bagian ini melengkapi bagian 1–13. Jika ada pertentangan dengan b
 - **Ringkasan stok cabang** (`GET /branches/:id`) memuat `lowStock` (jumlah Menipis) dan `outOfStock` (jumlah Habis) untuk produk aktif.
 - **UI:** badge Habis merah (warna yang sebelumnya dipakai Menipis), Menipis kuning, Aman teks biasa; angka stok ikut berwarna. Filter di `/stok` dan `/inventaris`: Semua stok / Menipis saja / Habis saja.
 - **Role akun sendiri tidak boleh diubah.** `PATCH /users/:id` pada akun yang sedang login dengan role berbeda ditolak **409 `SELF_ROLE_CHANGE`** (mengirim role yang sama tetap diterima). Nama, email, dan password akun sendiri tetap boleh diubah. Di UI, halaman user akun sendiri menampilkan role sebagai teks beserta penjelasan, bukan dropdown. Owner lain tetap dapat mengubah role Owner lainnya. Aturan "minimal 1 Owner aktif" (`LAST_OWNER`) tetap berlaku untuk akun orang lain, dan menonaktifkan akun sendiri tetap ditolak (`SELF_DEACTIVATE`).
+
+### Revisi: harga modal, nilai stok, dan seed aksesoris HP & sparepart
+Atas permintaan pemilik proyek, butir "Harga/nilai stok" di bagian 13 diaktifkan untuk fungsi **tracking nilai modal** (bukan POS / tidak ada harga jual):
+- **Model data (migrasi `add_cost_price`):**
+  - `products.cost_price` (`INTEGER NOT NULL DEFAULT 0`, `CHECK >= 0`): harga modal acuan per satuan dalam Rupiah bulat (0 – Rp1.000.000.000).
+  - `stock_in_items.unit_cost`, `stock_transfer_items.unit_cost`, `stock_opname_items.unit_cost` (`INTEGER NULL`, `CHECK IS NULL OR >= 0`): snapshot harga satuan per transaksi. Dokumen lama sebelum fitur ini bernilai `NULL` dan ditampilkan `—`.
+  - Agregasi total di SQL memakai `BIGINT` agar terhindar dari overflow 32-bit.
+- **RBAC harga (wajib di backend):** hanya `OWNER` dan `ADMIN_GUDANG` yang menerima field harga/nilai pada API dan melihatnya di UI. Untuk `PEGAWAI_CABANG`, seluruh field harga/nilai (`costPrice`, `stockValue`, `summary`, `unitCost`, `estimatedUnitCost`, `estimatedValue`, `totalSentValue`, `totalReceivedValue`, `totalShortfallValue`, `sentValue`, `receivedValue`, `shortfallValue`, `differenceValue`, `totalDifferenceValue`, `totalStockValue`) tidak dikirim dan tidak ditampilkan (termasuk agar penghitungan stok opname tetap objektif).
+- **Stok Masuk:** `unitCost` per item otomatis terisi dari `product.costPrice` dan dapat diubah sesuai harga faktur. Opsi `updateProductCost` (boolean, bawaan `true` dengan checkbox *"Perbarui harga modal produk jika harga beli berbeda"*) memperbarui `products.cost_price` dalam transaksi yang sama bila harga beli berbeda. Daftar dan detail menampilkan `totalCost` dan `subtotal`.
+- **Transfer Stok:**
+  - Status `DIAJUKAN`/`DISETUJUI` menampilkan estimasi nilai berdasarkan `product.costPrice` terkini (`estimatedValue`, `estimatedUnitCost`) untuk admin.
+  - Saat `DIKIRIM` (kirim langsung maupun kirim dari request), `unitCost` dikunci dari `product.costPrice` saat itu sehingga perubahan harga master berikutnya tidak mengubah nilai pengiriman, nilai diterima, maupun nilai selisih kirim (`totalSentValue`, `totalReceivedValue`, `totalShortfallValue`).
+- **Stok Opname:** `unitCost` dikunci dari `product.costPrice` saat opname dibuat; detail & daftar admin menampilkan `unitCost`, `differenceValue`, dan `totalDifferenceValue`.
+- **Stok, Cabang, Dashboard, Laporan:**
+  - `GET /stocks` (untuk admin) mengembalikan `stockValue` per baris dan `summary.totalValue` sesuai filter; `/stok` dan `/produk/[id]` menampilkannya. `GET /branches/:id` menyertakan `stockSummary.totalValue`.
+  - Dashboard admin menambah kartu **Total nilai stok** (`cards.totalStockValue`, ikut filter cabang).
+  - Laporan Stok (`GET /reports/stock`) menyertakan `closingValue` per baris dan `summary.totalClosingValue`, dihitung berdasarkan harga modal produk saat ini (disertai catatan penjelas di UI).
+  - Laporan Distribusi (`GET /reports/distribution`) menyertakan `sentValue`, `receivedValue`, dan `shortfallValue` (dari snapshot `unit_cost` yang terkunci pada item transfer) di rincian produk, baris cabang, dan `totals`.
+- **Seed baru (`backend/prisma/seed.ts`):** diubah menjadi tema **aksesoris HP & sparepart** dengan 3 kategori (`Aksesoris HP`, `Pengisian Daya`, `Sparepart`), 15 produk lengkap dengan harga modal, dan 1 stok masuk contoh (`CV Grosir Aksesoris Nusantara`, 14 produk; menyisakan `AKS-004`, `CHG-004`, `SPR-004` berstatus Menipis dan `SPR-005` berstatus Habis).

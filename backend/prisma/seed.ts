@@ -15,30 +15,128 @@ const BRANCHES = [
   { code: "CB02", name: "Cabang 02", address: "Jl. Contoh Dua No. 20, Bandung", isMain: false },
 ];
 
-const CATEGORIES = ["Alat Tulis", "Elektronik", "Makanan & Minuman"];
+const CATEGORIES = ["Aksesoris HP", "Pengisian Daya", "Sparepart"];
 
 const PRODUCTS = [
-  { sku: "ATK-001", name: "Pulpen Hitam", category: "Alat Tulis", unit: "pcs", minStock: 50 },
-  { sku: "ATK-002", name: "Buku Tulis A5", category: "Alat Tulis", unit: "pcs", minStock: 30 },
-  { sku: "ATK-003", name: "Kertas A4 80gr", category: "Alat Tulis", unit: "rim", minStock: 10 },
-  { sku: "ATK-004", name: "Spidol Whiteboard", category: "Alat Tulis", unit: "pcs", minStock: 20 },
-  { sku: "ELK-001", name: "Kabel USB-C 1m", category: "Elektronik", unit: "pcs", minStock: 15 },
-  { sku: "ELK-002", name: "Baterai AA (isi 4)", category: "Elektronik", unit: "box", minStock: 10 },
-  { sku: "ELK-003", name: "Lampu LED 9W", category: "Elektronik", unit: "pcs", minStock: 20 },
   {
-    sku: "MKN-001",
-    name: "Air Mineral 600ml",
-    category: "Makanan & Minuman",
-    unit: "dus",
-    minStock: 20,
+    sku: "AKS-001",
+    name: "Tempered Glass Full Cover",
+    category: "Aksesoris HP",
+    unit: "pcs",
+    minStock: 50,
+    costPrice: 8000,
   },
-  { sku: "MKN-002", name: "Kopi Sachet", category: "Makanan & Minuman", unit: "box", minStock: 10 },
   {
-    sku: "MKN-003",
-    name: "Gula Pasir 1kg",
-    category: "Makanan & Minuman",
-    unit: "kg",
+    sku: "AKS-002",
+    name: "Softcase Silikon Bening",
+    category: "Aksesoris HP",
+    unit: "pcs",
+    minStock: 40,
+    costPrice: 6500,
+  },
+  {
+    sku: "AKS-003",
+    name: "Casing Anti-Crack Magsafe",
+    category: "Aksesoris HP",
+    unit: "pcs",
     minStock: 25,
+    costPrice: 22000,
+  },
+  {
+    sku: "AKS-004",
+    name: "Earphone Kabel 3.5mm",
+    category: "Aksesoris HP",
+    unit: "pcs",
+    minStock: 20,
+    costPrice: 18000,
+  },
+  {
+    sku: "AKS-005",
+    name: "TWS Bluetooth 5.3",
+    category: "Aksesoris HP",
+    unit: "pcs",
+    minStock: 15,
+    costPrice: 65000,
+  },
+  {
+    sku: "CHG-001",
+    name: "Kabel Data USB-C Fast Charging 1m",
+    category: "Pengisian Daya",
+    unit: "pcs",
+    minStock: 30,
+    costPrice: 12000,
+  },
+  {
+    sku: "CHG-002",
+    name: "Kabel Data Lightning 1m",
+    category: "Pengisian Daya",
+    unit: "pcs",
+    minStock: 25,
+    costPrice: 14000,
+  },
+  {
+    sku: "CHG-003",
+    name: "Kepala Charger 20W Type-C",
+    category: "Pengisian Daya",
+    unit: "pcs",
+    minStock: 20,
+    costPrice: 35000,
+  },
+  {
+    sku: "CHG-004",
+    name: "Power Bank 10.000 mAh",
+    category: "Pengisian Daya",
+    unit: "pcs",
+    minStock: 10,
+    costPrice: 95000,
+  },
+  {
+    sku: "CHG-005",
+    name: "Adapter OTG Type-C",
+    category: "Pengisian Daya",
+    unit: "pcs",
+    minStock: 30,
+    costPrice: 7500,
+  },
+  {
+    sku: "SPR-001",
+    name: "LCD Fullset Universal Android",
+    category: "Sparepart",
+    unit: "pcs",
+    minStock: 10,
+    costPrice: 145000,
+  },
+  {
+    sku: "SPR-002",
+    name: "Baterai Tanam 5000 mAh",
+    category: "Sparepart",
+    unit: "pcs",
+    minStock: 15,
+    costPrice: 55000,
+  },
+  {
+    sku: "SPR-003",
+    name: "Fleksibel On/Off & Volume",
+    category: "Sparepart",
+    unit: "pcs",
+    minStock: 20,
+    costPrice: 11000,
+  },
+  {
+    sku: "SPR-004",
+    name: "Lem LCD T7000 50ml",
+    category: "Sparepart",
+    unit: "pcs",
+    minStock: 15,
+    costPrice: 16000,
+  },
+  {
+    sku: "SPR-005",
+    name: "Konektor Charger Type-C Board",
+    category: "Sparepart",
+    unit: "pcs",
+    minStock: 20,
+    costPrice: 22000,
   },
 ];
 
@@ -104,27 +202,33 @@ async function main() {
         name: p.name,
         unit: p.unit,
         minStock: p.minStock,
+        costPrice: p.costPrice,
         categoryId: category.id,
       },
     });
   }
 
   // Stok masuk contoh: hanya dibuat jika belum ada stok masuk sama sekali.
-  // Sengaja ada produk di bawah stok minimum (ATK-004, ELK-002) dan tanpa stok (MKN-003)
-  // agar penanda stok menipis bisa dicoba.
+  // Sengaja ada produk di bawah stok minimum (AKS-004, CHG-004, SPR-004) dan tanpa stok (SPR-005)
+  // agar penanda stok menipis dan habis bisa dicoba.
   let sampleStockIn: string | null = null;
   if ((await prisma.stockIn.count()) === 0) {
     const owner = await prisma.user.findUniqueOrThrow({ where: { email: "owner@softeng.local" } });
     const qtyBySku: Record<string, number> = {
-      "ATK-001": 200,
-      "ATK-002": 120,
-      "ATK-003": 40,
-      "ATK-004": 15,
-      "ELK-001": 60,
-      "ELK-002": 8,
-      "ELK-003": 80,
-      "MKN-001": 100,
-      "MKN-002": 50,
+      "AKS-001": 150,
+      "AKS-002": 100,
+      "AKS-003": 60,
+      "AKS-004": 12,
+      "AKS-005": 30,
+      "CHG-001": 80,
+      "CHG-002": 55,
+      "CHG-003": 50,
+      "CHG-004": 6,
+      "CHG-005": 75,
+      "SPR-001": 25,
+      "SPR-002": 35,
+      "SPR-003": 45,
+      "SPR-004": 10,
     };
     const products = await prisma.product.findMany({
       where: { sku: { in: Object.keys(qtyBySku) } },
@@ -132,10 +236,15 @@ async function main() {
     const created = await createStockIn(
       {
         date: jakartaDate(),
-        supplierName: "PT Supplier Contoh",
+        supplierName: "CV Grosir Aksesoris Nusantara",
         invoiceNo: "INV-CONTOH-001",
         note: "Stok awal contoh dari seed",
-        items: products.map((p) => ({ productId: p.id, qty: qtyBySku[p.sku]! })),
+        updateProductCost: false,
+        items: products.map((p) => ({
+          productId: p.id,
+          qty: qtyBySku[p.sku]!,
+          unitCost: p.costPrice,
+        })),
       },
       owner.id,
     );

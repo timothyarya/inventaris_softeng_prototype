@@ -9,6 +9,7 @@ import {
   PackageX,
   Send,
   Truck,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -22,7 +23,7 @@ import { useMe } from "@/hooks/use-auth";
 import { useActiveBranches } from "@/hooks/use-branches";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { ROLE_LABEL } from "@/lib/auth";
-import { formatBranch, formatDate } from "@/lib/format";
+import { formatBranch, formatDate, formatRupiah } from "@/lib/format";
 import type { DashboardAdmin, DashboardPegawai } from "@/lib/types";
 import { DistributionChart } from "./distribution-chart";
 import { LowStockTable } from "./low-stock-table";
@@ -60,6 +61,13 @@ function AdminCards({ cards, filtered }: { cards: DashboardAdmin["cards"]; filte
         value={cards.outOfStock}
         icon={PackageX}
         tone="danger"
+      />
+      <StatCard
+        testId="card-totalStockValue"
+        label="Total nilai stok"
+        hint={`Nilai modal ${scope}`}
+        value={formatRupiah(cards.totalStockValue)}
+        icon={Wallet}
       />
       <StatCard
         testId="card-pendingRequests"
@@ -216,7 +224,7 @@ export function DashboardView() {
         </div>
       )}
 
-      {!data && !dashboard.error && <CardsSkeleton count={isAdmin ? 7 : 5} />}
+      {!data && !dashboard.error && <CardsSkeleton count={isAdmin ? 8 : 5} />}
 
       {data?.scope === "ADMIN" && (
         <>

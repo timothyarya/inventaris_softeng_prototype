@@ -24,6 +24,7 @@ type StockRow = {
   product_name: string;
   unit: string;
   min_stock: number;
+  cost_price: number;
   is_active: boolean;
   opening: number;
   masuk: number;
@@ -48,7 +49,7 @@ export async function stockReport(query: ReportQuery) {
 
   const rows = await prisma.$queryRaw<StockRow[]>`
     SELECT b.id AS branch_id, b.code AS branch_code, b.name AS branch_name, b.is_main AS branch_is_main,
-           p.id AS product_id, p.sku, p.name AS product_name, p.unit, p.min_stock, p.is_active,
+           p.id AS product_id, p.sku, p.name AS product_name, p.unit, p.min_stock, p.cost_price, p.is_active,
            a.opening, a.masuk, a.transfer_in, a.transfer_out, a.opname
     FROM (
       SELECT m.branch_id, m.product_id,
@@ -87,6 +88,7 @@ export async function stockReport(query: ReportQuery) {
         name: r.product_name,
         unit: r.unit,
         minStock: r.min_stock,
+        costPrice: r.cost_price,
         isActive: r.is_active,
       },
       opening: r.opening,
@@ -96,15 +98,18 @@ export async function stockReport(query: ReportQuery) {
       transferOut: r.transfer_out,
       opname: r.opname,
       closing,
+      closingValue: closing * r.cost_price,
       status,
     };
   });
+
+  const totalClosingValue = data.reduce((sum, r) => sum + r.closingValue, 0);
 
   return {
     from: query.from,
     to: query.to,
     branch,
-    summary: { rowCount: data.length, lowStock, outOfStock },
+    summary: { rowCount: data.length, lowStock, outOfStock, totalClosingValue },
     rows: data,
   };
 }
@@ -126,6 +131,9 @@ type DetailRow = {
   qty_sent: number;
   qty_received: number;
   shortfall: number;
+  sent_value: bigint | string;
+  received_value: bigint | string;
+  shortfall_value: bigint | string;
 };
 
 const REQUEST_STATUSES = [
@@ -165,7 +173,12 @@ export async function distributionReport(query: ReportQuery) {
              COALESCE(SUM(ti.qty_sent), 0)::int AS qty_sent,
              COALESCE(SUM(ti.qty_received) FILTER (WHERE t.status = 'DITERIMA'), 0)::int AS qty_received,
              COALESCE(SUM(COALESCE(ti.qty_sent, 0) - COALESCE(ti.qty_received, 0))
-                      FILTER (WHERE t.status = 'DITERIMA'), 0)::int AS shortfall
+                      FILTER (WHERE t.status = 'DITERIMA'), 0)::int AS shortfall,
+             COALESCE(SUM(COALESCE(ti.qty_sent, 0)::bigint * COALESCE(ti.unit_cost, 0)::bigint), 0)::bigint AS sent_value,
+             COALESCE(SUM(COALESCE(ti.qty_received, 0)::bigint * COALESCE(ti.unit_cost, 0)::bigint)
+                      FILTER (WHERE t.status = 'DITERIMA'), 0)::bigint AS received_value,
+             COALESCE(SUM((COALESCE(ti.qty_sent, 0) - COALESCE(ti.qty_received, 0))::bigint * COALESCE(ti.unit_cost, 0)::bigint)
+                      FILTER (WHERE t.status = 'DITERIMA'), 0)::bigint AS shortfall_value
       FROM stock_transfers t
       JOIN stock_transfer_items ti ON ti.transfer_id = t.id
       JOIN products p ON p.id = ti.product_id
@@ -199,6 +212,9 @@ export async function distributionReport(query: ReportQuery) {
           qtySent: d.qty_sent,
           qtyReceived: d.qty_received,
           shortfall: d.shortfall,
+          sentValue: Number(d.sent_value),
+          receivedValue: Number(d.received_value),
+          shortfallValue: Number(d.shortfall_value),
         }));
       const sum = (pick: (i: (typeof items)[number]) => number) =>
         items.reduce((total, i) => total + pick(i), 0);
@@ -210,6 +226,9 @@ export async function distributionReport(query: ReportQuery) {
         qtySent: sum((i) => i.qtySent),
         qtyReceived: sum((i) => i.qtyReceived),
         shortfall: sum((i) => i.shortfall),
+        sentValue: sum((i) => i.sentValue),
+        receivedValue: sum((i) => i.receivedValue),
+        shortfallValue: sum((i) => i.shortfallValue),
         items,
       };
     })
@@ -235,6 +254,9 @@ export async function distributionReport(query: ReportQuery) {
       qtySent: rows.reduce((t, r) => t + r.qtySent, 0),
       qtyReceived: rows.reduce((t, r) => t + r.qtyReceived, 0),
       shortfall: rows.reduce((t, r) => t + r.shortfall, 0),
+      sentValue: rows.reduce((t, r) => t + r.sentValue, 0),
+      receivedValue: rows.reduce((t, r) => t + r.receivedValue, 0),
+      shortfallValue: rows.reduce((t, r) => t + r.shortfallValue, 0),
     },
     rows,
     requestStatus,

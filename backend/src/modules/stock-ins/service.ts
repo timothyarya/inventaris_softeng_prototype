@@ -11,10 +11,15 @@ const dateToString = (d: Date) => d.toISOString().slice(0, 10);
 
 const listInclude = {
   createdBy: { select: { id: true, name: true } },
-  items: { select: { qty: true } },
+  items: { select: { qty: true, unitCost: true } },
 } as const;
 
 type ListRow = Prisma.StockInGetPayload<{ include: typeof listInclude }>;
+
+function stockInTotalCost(items: { qty: number; unitCost: number | null }[]) {
+  if (items.every((i) => i.unitCost === null)) return null;
+  return items.reduce((sum, i) => sum + i.qty * (i.unitCost ?? 0), 0);
+}
 
 function toListDto(row: ListRow) {
   return {
@@ -28,6 +33,7 @@ function toListDto(row: ListRow) {
     createdBy: row.createdBy,
     itemCount: row.items.length,
     totalQty: row.items.reduce((sum, i) => sum + i.qty, 0),
+    totalCost: stockInTotalCost(row.items),
   };
 }
 
@@ -88,7 +94,14 @@ export async function getStockIn(id: number) {
     createdBy: row.createdBy,
     itemCount: row.items.length,
     totalQty: row.items.reduce((sum, i) => sum + i.qty, 0),
-    items: row.items.map((i) => ({ id: i.id, qty: i.qty, product: i.product })),
+    totalCost: stockInTotalCost(row.items),
+    items: row.items.map((i) => ({
+      id: i.id,
+      qty: i.qty,
+      unitCost: i.unitCost,
+      subtotal: i.unitCost !== null ? i.qty * i.unitCost : null,
+      product: i.product,
+    })),
   };
 }
 
@@ -111,10 +124,10 @@ export async function createStockIn(input: CreateStockInInput, userId: number) {
 
     const products = await tx.product.findMany({
       where: { id: { in: items.map((i) => i.productId) } },
-      select: { id: true, sku: true, name: true, isActive: true },
+      select: { id: true, sku: true, name: true, isActive: true, costPrice: true },
     });
     const byId = new Map(products.map((p) => [p.id, p]));
-    for (const item of items) {
+    const resolvedItems = items.map((item) => {
       const product = byId.get(item.productId);
       if (!product) throw notFound(`Produk dengan id ${item.productId} tidak ditemukan.`);
       if (!product.isActive) {
@@ -123,7 +136,12 @@ export async function createStockIn(input: CreateStockInInput, userId: number) {
           "PRODUCT_INACTIVE",
         );
       }
-    }
+      return {
+        ...item,
+        unitCost: item.unitCost ?? product.costPrice,
+        previousCostPrice: product.costPrice,
+      };
+    });
 
     const docNo = await generateDocNo(tx, "SI");
     const stockIn = await tx.stockIn.create({
@@ -134,12 +152,29 @@ export async function createStockIn(input: CreateStockInInput, userId: number) {
         invoiceNo: input.invoiceNo ?? null,
         note: input.note ?? null,
         createdById: userId,
-        items: { create: items.map((i) => ({ productId: i.productId, qty: i.qty })) },
+        items: {
+          create: resolvedItems.map((i) => ({
+            productId: i.productId,
+            qty: i.qty,
+            unitCost: i.unitCost,
+          })),
+        },
       },
       select: { id: true },
     });
 
-    for (const item of items) {
+    if (input.updateProductCost) {
+      for (const item of resolvedItems) {
+        if (item.unitCost !== item.previousCostPrice) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { costPrice: item.unitCost },
+          });
+        }
+      }
+    }
+
+    for (const item of resolvedItems) {
       await applyMovement(tx, {
         branchId: main.id,
         productId: item.productId,

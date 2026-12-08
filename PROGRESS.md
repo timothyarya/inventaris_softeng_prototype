@@ -2,7 +2,7 @@
 
 Catatan status pengerjaan. Spesifikasi lengkap ada di [`INSTRUCTION.md`](./INSTRUCTION.md); keputusan tambahan ada di bagian 14 file itu.
 
-_Terakhir diperbarui: 2026-11-13._
+_Terakhir diperbarui: 2026-12-08._
 
 ## 1. Status fase
 
@@ -153,6 +153,14 @@ npm run dev:fe         # terminal 2: Next.js di http://localhost:3000
 
 - Status stok kini tiga: **Aman**, **Menipis** (kuning, `0 < qty < stok min.`), **Habis** (merah, qty 0 berapa pun stok minimumnya). `GET /stocks` mengembalikan `status` (bukan `isLow`) dan menerima `?status=`; ringkasan cabang memuat `lowStock` dan `outOfStock`. Dashboard (Fase 7) dan laporan (Fase 8) sebaiknya menampilkan Menipis dan Habis terpisah.
 - Role akun sendiri tidak dapat diubah (409 `SELF_ROLE_CHANGE`; di UI tampil sebagai teks). Perlindungan "minimal 1 Owner aktif" sudah ada sebelumnya; aturan ini melengkapinya dan juga berlaku bila ada beberapa Owner. Detail di bagian 14 INSTRUCTION.md.
+
+### Revisi: harga modal, nilai stok, dan seed aksesoris HP & sparepart (2026-12-08)
+
+- Atas persetujuan pemilik proyek, fitur **harga modal & nilai stok** ditambahkan untuk tracking nilai (bukan POS): `products.cost_price` + snapshot `unit_cost` di item stok masuk, transfer (dikunci saat `DIKIRIM`), dan opname (dikunci saat dibuat). Agregasi SQL memakai `BIGINT`.
+- **RBAC:** hanya `OWNER` dan `ADMIN_GUDANG` yang menerima dan melihat harga/nilai; `PEGAWAI_CABANG` tidak menerima field harga apa pun di API maupun UI.
+- **Stok Masuk:** `unitCost` default dari master produk dan dapat diubah; checkbox _"Perbarui harga modal produk jika harga beli berbeda"_ (bawaan tercentang) memperbarui `cost_price` master dalam transaksi yang sama.
+- **Cakupan UI & laporan:** Produk, Stok Masuk, `/stok`, Detail Cabang, Transfer (admin), Opname (admin), Dashboard Admin (8 kartu + Total nilai stok), Laporan Stok (nilai stok akhir berdasar harga modal saat ini), dan Laporan Distribusi (nilai dikirim, diterima, dan selisih kirim).
+- **Seed & DB dev:** `prisma/seed.ts` diperbarui menjadi 3 kategori (`Aksesoris HP`, `Pengisian Daya`, `Sparepart`) dan **15 produk** plus 1 stok masuk contoh (`CV Grosir Aksesoris Nusantara`). DB development di-reset atas persetujuan eksplisit pemilik proyek, dan tes integrasi ditambah di `backend/tests/valuation.test.ts` (total 24 tes lulus).
 
 ### Hal teknis lain
 

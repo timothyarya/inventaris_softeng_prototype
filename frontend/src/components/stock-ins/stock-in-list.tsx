@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounce";
 import { useStockIns } from "@/hooks/use-stock-ins";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber, formatRupiah } from "@/lib/format";
 import type { StockInSummary } from "@/lib/types";
 
 const columns: Column<StockInSummary>[] = [
@@ -26,6 +26,11 @@ const columns: Column<StockInSummary>[] = [
   { header: "No. Faktur", cell: (s) => s.invoiceNo ?? "—" },
   { header: "Item", className: "text-right", cell: (s) => formatNumber(s.itemCount) },
   { header: "Total Qty", className: "text-right", cell: (s) => formatNumber(s.totalQty) },
+  {
+    header: "Total Nilai",
+    className: "text-right tabular-nums",
+    cell: (s) => (s.totalCost !== null ? formatRupiah(s.totalCost) : "—"),
+  },
   { header: "Dibuat oleh", cell: (s) => s.createdBy.name },
 ];
 

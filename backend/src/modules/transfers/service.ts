@@ -32,7 +32,9 @@ const detailInclude = {
   items: {
     orderBy: { id: "asc" },
     include: {
-      product: { select: { id: true, sku: true, name: true, unit: true, isActive: true } },
+      product: {
+        select: { id: true, sku: true, name: true, unit: true, isActive: true, costPrice: true },
+      },
     },
   },
 } as const;
@@ -42,7 +44,16 @@ type DetailRow = Prisma.StockTransferGetPayload<{ include: typeof detailInclude 
 const listInclude = {
   fromBranch: { select: branchSelect },
   toBranch: { select: branchSelect },
-  items: { select: { qtyRequested: true, qtySent: true, qtyReceived: true } },
+  items: {
+    select: {
+      qtyRequested: true,
+      qtyApproved: true,
+      qtySent: true,
+      qtyReceived: true,
+      unitCost: true,
+      product: { select: { costPrice: true } },
+    },
+  },
 } as const;
 
 type ListRow = Prisma.StockTransferGetPayload<{ include: typeof listInclude }>;
@@ -66,7 +77,47 @@ function summaryOf(row: {
   };
 }
 
-function toListDto(row: ListRow) {
+type CostItem = {
+  qtyRequested: number | null;
+  qtyApproved: number | null;
+  qtySent: number | null;
+  qtyReceived: number | null;
+  unitCost: number | null;
+  product: { costPrice: number };
+};
+
+/** Ringkasan nilai Rupiah; hanya dikirim untuk Owner & Admin Gudang. */
+function costSummaryOf(row: { status: TransferStatus; items: CostItem[] }) {
+  const estimatedValue =
+    row.status === "DIAJUKAN"
+      ? row.items.reduce((s, i) => s + (i.qtyRequested ?? 0) * i.product.costPrice, 0)
+      : row.status === "DISETUJUI"
+        ? row.items.reduce((s, i) => s + (i.qtyApproved ?? 0) * i.product.costPrice, 0)
+        : null;
+
+  const hasLockedCost = row.items.some((i) => i.unitCost !== null);
+  const hasSent = row.items.some((i) => i.qtySent !== null);
+  return {
+    estimatedValue,
+    totalSentValue:
+      hasSent && hasLockedCost
+        ? row.items.reduce((s, i) => s + (i.qtySent ?? 0) * (i.unitCost ?? 0), 0)
+        : null,
+    totalReceivedValue:
+      row.status === "DITERIMA" && hasLockedCost
+        ? row.items.reduce((s, i) => s + (i.qtyReceived ?? 0) * (i.unitCost ?? 0), 0)
+        : null,
+    totalShortfallValue:
+      row.status === "DITERIMA" && hasLockedCost
+        ? row.items.reduce(
+            (s, i) => s + ((i.qtySent ?? 0) - (i.qtyReceived ?? 0)) * (i.unitCost ?? 0),
+            0,
+          )
+        : null,
+  };
+}
+
+function toListDto(row: ListRow, includeCost: boolean) {
   return {
     id: row.id,
     docNo: row.docNo,
@@ -80,10 +131,12 @@ function toListDto(row: ListRow) {
     sentAt: row.sentAt,
     receivedAt: row.receivedAt,
     ...summaryOf(row),
+    ...(includeCost ? costSummaryOf(row) : {}),
   };
 }
 
-function toDetailDto(row: DetailRow, warehouseStock?: Map<number, number>) {
+function toDetailDto(row: DetailRow, includeCost: boolean, warehouseStock?: Map<number, number>) {
+  const isEstimateStage = row.status === "DIAJUKAN" || row.status === "DISETUJUI";
   return {
     id: row.id,
     docNo: row.docNo,
@@ -105,15 +158,35 @@ function toDetailDto(row: DetailRow, warehouseStock?: Map<number, number>) {
     receivedAt: row.receivedAt,
     createdAt: row.createdAt,
     ...summaryOf(row),
+    ...(includeCost ? costSummaryOf(row) : {}),
     items: row.items.map((i) => ({
       id: i.id,
-      product: i.product,
+      product: {
+        id: i.product.id,
+        sku: i.product.sku,
+        name: i.product.name,
+        unit: i.product.unit,
+        isActive: i.product.isActive,
+      },
       qtyRequested: i.qtyRequested,
       qtyApproved: i.qtyApproved,
       qtySent: i.qtySent,
       qtyReceived: i.qtyReceived,
       // Selisih kirim: dikirim - diterima (tidak menjadi movement; bagian 4.5).
       shortfall: i.qtySent !== null && i.qtyReceived !== null ? i.qtySent - i.qtyReceived : null,
+      ...(includeCost
+        ? {
+            unitCost: i.unitCost,
+            ...(isEstimateStage ? { estimatedUnitCost: i.product.costPrice } : {}),
+            sentValue: i.qtySent !== null && i.unitCost !== null ? i.qtySent * i.unitCost : null,
+            receivedValue:
+              i.qtyReceived !== null && i.unitCost !== null ? i.qtyReceived * i.unitCost : null,
+            shortfallValue:
+              i.qtySent !== null && i.qtyReceived !== null && i.unitCost !== null
+                ? (i.qtySent - i.qtyReceived) * i.unitCost
+                : null,
+          }
+        : {}),
       // Hanya untuk Owner/Admin Gudang saat transfer belum dikirim.
       warehouseStock: warehouseStock ? (warehouseStock.get(i.product.id) ?? 0) : undefined,
     })),
@@ -136,7 +209,7 @@ async function getMainBranch(tx: Tx) {
 async function assertProductsUsable(tx: Tx, productIds: number[]) {
   const products = await tx.product.findMany({
     where: { id: { in: productIds } },
-    select: { id: true, sku: true, name: true, isActive: true },
+    select: { id: true, sku: true, name: true, isActive: true, costPrice: true },
   });
   const byId = new Map(products.map((p) => [p.id, p]));
   for (const id of productIds) {
@@ -149,6 +222,7 @@ async function assertProductsUsable(tx: Tx, productIds: number[]) {
       );
     }
   }
+  return byId;
 }
 
 /** Kunci baris transfer agar dua aksi bersamaan antre, lalu baca ulang status terkini. */
@@ -277,7 +351,8 @@ export async function listTransfers(query: ListTransfersQuery, user: AuthUser) {
     }),
     prisma.stockTransfer.count({ where }),
   ]);
-  return { data: rows.map(toListDto), meta: pageMeta(query, total) };
+  const includeCost = isAdmin(user);
+  return { data: rows.map((r) => toListDto(r, includeCost)), meta: pageMeta(query, total) };
 }
 
 export async function getTransfer(id: number, user: AuthUser) {
@@ -295,7 +370,7 @@ export async function getTransfer(id: number, user: AuthUser) {
     });
     warehouseStock = new Map(stocks.map((s) => [s.productId, s.qty]));
   }
-  return toDetailDto(row, warehouseStock);
+  return toDetailDto(row, isAdmin(user), warehouseStock);
 }
 
 /** Request dari pegawai untuk cabangnya (status DIAJUKAN). Stok belum berubah. */
@@ -353,7 +428,7 @@ export async function createDirect(input: CreateDirectInput, user: AuthUser) {
       throw conflict(`Cabang ${dest.code} tidak aktif.`, "BRANCH_INACTIVE");
     }
     const main = await getMainBranch(tx);
-    await assertProductsUsable(
+    const productMap = await assertProductsUsable(
       tx,
       input.items.map((i) => i.productId),
     );
@@ -369,7 +444,14 @@ export async function createDirect(input: CreateDirectInput, user: AuthUser) {
         sentById: user.id,
         sentAt: new Date(),
         // Tanpa tahap pengajuan: qty_requested dan qty_approved tetap null (bagian 14).
-        items: { create: input.items.map((i) => ({ productId: i.productId, qtySent: i.qty })) },
+        // unitCost dikunci dari harga modal produk saat dikirim.
+        items: {
+          create: input.items.map((i) => ({
+            productId: i.productId,
+            qtySent: i.qty,
+            unitCost: productMap.get(i.productId)!.costPrice,
+          })),
+        },
       },
       select: { id: true },
     });
@@ -445,8 +527,12 @@ export async function sendTransfer(id: number, input: SendInput, user: AuthUser)
     if (![...qty.values()].some((v) => v > 0)) {
       throw badRequest("Minimal satu item harus dikirim lebih dari 0.");
     }
+    const unitCostByItem = new Map(row.items.map((i) => [i.id, i.product.costPrice]));
     for (const [itemId, qtySent] of qty) {
-      await tx.stockTransferItem.update({ where: { id: itemId }, data: { qtySent } });
+      await tx.stockTransferItem.update({
+        where: { id: itemId },
+        data: { qtySent, unitCost: unitCostByItem.get(itemId) ?? 0 },
+      });
     }
     await tx.stockTransfer.update({
       where: { id },

@@ -11,7 +11,7 @@ import { useMe } from "@/hooks/use-auth";
 import { useBranches } from "@/hooks/use-branches";
 import { useDebouncedValue } from "@/hooks/use-debounce";
 import { useStocks } from "@/hooks/use-stocks";
-import { formatBranch, formatNumber } from "@/lib/format";
+import { formatBranch, formatNumber, formatRupiah } from "@/lib/format";
 import type { StockRow } from "@/lib/types";
 
 /** Lencana Habis (merah) / Menipis (kuning); null untuk status Aman. */
@@ -61,7 +61,7 @@ export function stockQtyClass(status: StockRow["status"]) {
   return "font-medium";
 }
 
-export const stockColumns: Column<StockRow>[] = [
+const baseStockColumns: Column<StockRow>[] = [
   { header: "SKU", cell: (r) => <span className="font-mono text-xs">{r.product.sku}</span> },
   { header: "Produk", cell: (r) => <span className="font-medium">{r.product.name}</span> },
   { header: "Kategori", cell: (r) => r.product.category ?? "—" },
@@ -76,6 +76,21 @@ export const stockColumns: Column<StockRow>[] = [
   },
   { header: "Stok min.", className: "text-right", cell: (r) => formatNumber(r.product.minStock) },
   { header: "Status", cell: (r) => <StockStatusBadge row={r} /> },
+];
+
+export const stockColumns: Column<StockRow>[] = [
+  ...baseStockColumns.slice(0, 4),
+  {
+    header: "Harga modal",
+    className: "text-right tabular-nums",
+    cell: (r) => (r.product.costPrice !== undefined ? formatRupiah(r.product.costPrice) : "—"),
+  },
+  {
+    header: "Nilai stok",
+    className: "text-right tabular-nums",
+    cell: (r) => (r.stockValue !== undefined ? formatRupiah(r.stockValue) : "—"),
+  },
+  ...baseStockColumns.slice(4),
 ];
 
 /**
@@ -160,8 +175,17 @@ export function StockList({ mode }: { mode: "admin" | "pegawai" }) {
         </NativeSelect>
       </div>
 
+      {mode === "admin" && query.data?.summary && (
+        <p className="text-muted-foreground text-sm" data-testid="stock-total-value">
+          Total nilai stok (sesuai filter):{" "}
+          <span className="text-foreground font-semibold tabular-nums">
+            {formatRupiah(query.data.summary.totalValue)}
+          </span>
+        </p>
+      )}
+
       <DataTable
-        columns={stockColumns}
+        columns={mode === "admin" ? stockColumns : baseStockColumns}
         rows={query.data?.data}
         meta={query.data?.meta}
         isLoading={query.isPending}

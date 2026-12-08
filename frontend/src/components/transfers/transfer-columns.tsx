@@ -1,15 +1,27 @@
 import Link from "next/link";
 import type { Column } from "@/components/data/data-table";
-import { formatBranch, formatDateTime, formatNumber } from "@/lib/format";
+import { formatBranch, formatDateTime, formatNumber, formatRupiah } from "@/lib/format";
 import type { TransferSummary } from "@/lib/types";
 import { ORIGIN_LABEL, TransferStatusBadge } from "./transfer-status";
 
 const qty = (value: number | null) => (value === null ? "—" : formatNumber(value));
 
+function formatTransferValue(t: TransferSummary): string {
+  if (t.totalSentValue !== undefined && t.totalSentValue !== null) {
+    return formatRupiah(t.totalSentValue);
+  }
+  if (t.estimatedValue !== undefined && t.estimatedValue !== null) {
+    return `est. ${formatRupiah(t.estimatedValue)}`;
+  }
+  return "—";
+}
+
 export function transferColumns({
   showBranch,
+  showValue = false,
 }: {
   showBranch: boolean;
+  showValue?: boolean;
 }): Column<TransferSummary>[] {
   const columns: Column<TransferSummary>[] = [
     {
@@ -29,7 +41,17 @@ export function transferColumns({
     { header: "Diminta", className: "text-right", cell: (t) => qty(t.totalRequested) },
     { header: "Dikirim", className: "text-right", cell: (t) => qty(t.totalSent) },
     { header: "Diterima", className: "text-right", cell: (t) => qty(t.totalReceived) },
-    { header: "Tanggal", cell: (t) => formatDateTime(t.requestedAt ?? t.createdAt) },
   );
+  if (showValue) {
+    columns.push({
+      header: "Nilai",
+      className: "text-right tabular-nums",
+      cell: (t) => formatTransferValue(t),
+    });
+  }
+  columns.push({
+    header: "Tanggal",
+    cell: (t) => formatDateTime(t.requestedAt ?? t.createdAt),
+  });
   return columns;
 }

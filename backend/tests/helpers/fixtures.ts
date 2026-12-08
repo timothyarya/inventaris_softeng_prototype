@@ -12,13 +12,14 @@ export const today = () => jakartaDate();
 
 export async function createProduct(
   owner: Session,
-  opts: { minStock?: number; name?: string } = {},
+  opts: { minStock?: number; name?: string; costPrice?: number } = {},
 ): Promise<number> {
   const res = await owner.post("/products", {
     sku: `T-${uniq()}`,
     name: opts.name ?? "Produk Tes",
     unit: "pcs",
     minStock: opts.minStock ?? 0,
+    ...(opts.costPrice !== undefined ? { costPrice: opts.costPrice } : {}),
   });
   if (res.status !== 201) throw new Error(`Buat produk gagal: ${JSON.stringify(res.body)}`);
   return res.body.data.id;
@@ -46,8 +47,16 @@ export async function createPegawai(owner: Session, branchId: number): Promise<S
 }
 
 /** Stok masuk ke gudang utama; mengembalikan id dan nomor dokumennya. */
-export async function stockIn(admin: Session, items: { productId: number; qty: number }[]) {
-  const res = await admin.post("/stock-ins", { supplierName: "Supplier Tes", items });
+export async function stockIn(
+  admin: Session,
+  items: { productId: number; qty: number; unitCost?: number }[],
+  opts: { updateProductCost?: boolean } = {},
+) {
+  const res = await admin.post("/stock-ins", {
+    supplierName: "Supplier Tes",
+    ...(opts.updateProductCost !== undefined ? { updateProductCost: opts.updateProductCost } : {}),
+    items,
+  });
   if (res.status !== 201) throw new Error(`Stok masuk gagal: ${JSON.stringify(res.body)}`);
   return { id: res.body.data.id as number, docNo: res.body.data.docNo as string };
 }

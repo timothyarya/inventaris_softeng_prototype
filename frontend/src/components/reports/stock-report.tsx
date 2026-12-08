@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/table";
 import { useStockReport } from "@/hooks/use-reports";
 import { getErrorMessage } from "@/lib/apiClient";
-import { formatBranch, formatDate, formatNumber } from "@/lib/format";
+import { formatBranch, formatDate, formatNumber, formatRupiah } from "@/lib/format";
 import type { StockReportRow } from "@/lib/types";
 import { ReportFilters, useReportFilters } from "./report-filters";
 
@@ -43,6 +43,7 @@ function StockRowView({ row }: { row: StockReportRow }) {
           <span className="block">
             T. keluar {formatDifference(row.transferOut)} · Opname {formatDifference(row.opname)}
           </span>
+          <span className="block tabular-nums">Nilai akhir {formatRupiah(row.closingValue)}</span>
           {row.status !== "AMAN" && (
             <span className="block">
               <StockLevelBadge status={row.status} />
@@ -65,6 +66,9 @@ function StockRowView({ row }: { row: StockReportRow }) {
       </TableCell>
       <TableCell className={`text-right tabular-nums ${stockQtyClass(row.status)}`}>
         {formatNumber(row.closing)} {unit}
+      </TableCell>
+      <TableCell className={`text-right tabular-nums ${desktopOnly}`}>
+        {formatRupiah(row.closingValue)}
       </TableCell>
       <TableCell className={desktopOnly}>
         <StockLevelBadge status={row.status} />
@@ -100,13 +104,21 @@ export function StockReportView() {
       )}
 
       {data && (
-        <p className="text-muted-foreground text-sm" data-testid="stock-report-summary">
-          {formatDate(data.from)} – {formatDate(data.to)} ·{" "}
-          {data.branch ? formatBranch(data.branch) : "Seluruh cabang"} ·{" "}
-          {formatNumber(data.summary.rowCount)} baris · Menipis di akhir periode{" "}
-          {formatNumber(data.summary.lowStock)} · Habis di akhir periode{" "}
-          {formatNumber(data.summary.outOfStock)}
-        </p>
+        <div className="space-y-1 text-sm" data-testid="stock-report-summary">
+          <p className="text-muted-foreground">
+            {formatDate(data.from)} – {formatDate(data.to)} ·{" "}
+            {data.branch ? formatBranch(data.branch) : "Seluruh cabang"} ·{" "}
+            {formatNumber(data.summary.rowCount)} baris · Menipis di akhir periode{" "}
+            {formatNumber(data.summary.lowStock)} · Habis di akhir periode{" "}
+            {formatNumber(data.summary.outOfStock)} · Total nilai stok akhir{" "}
+            <span className="text-foreground font-semibold tabular-nums">
+              {formatRupiah(data.summary.totalClosingValue)}
+            </span>
+          </p>
+          <p className="text-muted-foreground text-xs">
+            Nilai stok akhir dihitung berdasarkan harga modal produk saat ini.
+          </p>
+        </div>
       )}
 
       {!query.error && (query.isPending ? filters.valid : true) && (
@@ -125,6 +137,7 @@ export function StockReportView() {
                 <TableHead className={`text-right ${desktopOnly}`}>Transfer keluar</TableHead>
                 <TableHead className={`text-right ${desktopOnly}`}>Opname (±)</TableHead>
                 <TableHead className="text-right">Stok akhir</TableHead>
+                <TableHead className={`text-right ${desktopOnly}`}>Nilai stok akhir</TableHead>
                 <TableHead className={desktopOnly}>Status akhir</TableHead>
               </TableRow>
             </TableHeader>
@@ -132,11 +145,13 @@ export function StockReportView() {
               {query.isPending &&
                 Array.from({ length: 5 }, (_, i) => (
                   <TableRow key={`sk-${i}`}>
-                    {Array.from({ length: 9 }, (_, j) => (
+                    {Array.from({ length: 10 }, (_, j) => (
                       <TableCell
                         key={j}
                         className={
-                          j === 0 || (j >= 3 && j <= 6) || j === 8 ? desktopOnly : undefined
+                          j === 0 || (j >= 3 && j <= 6) || j === 8 || j === 9
+                            ? desktopOnly
+                            : undefined
                         }
                       >
                         <Skeleton className="h-4 w-full max-w-24" />

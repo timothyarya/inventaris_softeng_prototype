@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import { useDistributionReport } from "@/hooks/use-reports";
 import { getErrorMessage } from "@/lib/apiClient";
-import { formatBranch, formatDate, formatNumber } from "@/lib/format";
+import { formatBranch, formatDate, formatNumber, formatRupiah } from "@/lib/format";
 import type { DistributionRow } from "@/lib/types";
 import { ReportFilters, useReportFilters } from "./report-filters";
 
@@ -54,12 +54,19 @@ function DetailTable({ row }: { row: DistributionRow }) {
             </TableCell>
             <TableCell className="text-right tabular-nums">
               {formatNumber(i.qtySent)} {i.product.unit}
+              <span className="text-muted-foreground block text-xs font-normal">
+                {formatRupiah(i.sentValue)}
+              </span>
             </TableCell>
             <TableCell className="text-right tabular-nums">
               {formatNumber(i.qtyReceived)} {i.product.unit}
+              <span className="text-muted-foreground block text-xs font-normal">
+                {formatRupiah(i.receivedValue)}
+              </span>
             </TableCell>
             <TableCell className={`text-right tabular-nums ${shortfallClass(i.shortfall)}`}>
               {formatNumber(i.shortfall)}
+              <span className="block text-xs font-normal">{formatRupiah(i.shortfallValue)}</span>
             </TableCell>
           </TableRow>
         ))}
@@ -110,8 +117,10 @@ export function DistributionReportView() {
           {formatDate(data.from)} – {formatDate(data.to)} ·{" "}
           {data.branch ? formatBranch(data.branch) : "Seluruh cabang"} ·{" "}
           {formatNumber(data.totals.transferCount)} transfer · dikirim{" "}
-          {formatNumber(data.totals.qtySent)} · diterima {formatNumber(data.totals.qtyReceived)} ·
-          selisih kirim {formatNumber(data.totals.shortfall)}
+          {formatNumber(data.totals.qtySent)} ({formatRupiah(data.totals.sentValue)}) · diterima{" "}
+          {formatNumber(data.totals.qtyReceived)} ({formatRupiah(data.totals.receivedValue)}) ·
+          selisih kirim {formatNumber(data.totals.shortfall)} (
+          {formatRupiah(data.totals.shortfallValue)})
         </p>
       )}
 
@@ -179,14 +188,23 @@ export function DistributionReportView() {
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatNumber(row.qtySent)}
+                        <span className="text-muted-foreground block text-xs font-normal">
+                          {formatRupiah(row.sentValue)}
+                        </span>
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatNumber(row.qtyReceived)}
+                        <span className="text-muted-foreground block text-xs font-normal">
+                          {formatRupiah(row.receivedValue)}
+                        </span>
                       </TableCell>
                       <TableCell
                         className={`text-right tabular-nums ${shortfallClass(row.shortfall)}`}
                       >
                         {formatNumber(row.shortfall)}
+                        <span className="block text-xs font-normal">
+                          {formatRupiah(row.shortfallValue)}
+                        </span>
                       </TableCell>
                     </TableRow>
                     {isOpen && (

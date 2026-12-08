@@ -4,6 +4,7 @@ import { todayJakarta } from "@/lib/format";
 // Aturan sama dengan backend (modules/stock-ins/schema.ts).
 export const MAX_ITEM_QTY = 1_000_000;
 export const MAX_ITEMS = 200;
+export const MAX_UNIT_COST = 1_000_000_000;
 
 export const stockInSchema = z
   .object({
@@ -18,6 +19,7 @@ export const stockInSchema = z
       .max(150, "Nama supplier maksimal 150 karakter"),
     invoiceNo: z.string().trim().max(50, "No. faktur maksimal 50 karakter"),
     note: z.string().trim().max(2000, "Catatan maksimal 2000 karakter"),
+    updateProductCost: z.boolean(),
     items: z
       .array(
         z.object({
@@ -29,6 +31,11 @@ export const stockInSchema = z
             .int("Qty harus bilangan bulat")
             .min(1, "Qty harus lebih dari 0")
             .max(MAX_ITEM_QTY, `Qty maksimal ${MAX_ITEM_QTY.toLocaleString("id-ID")}`),
+          unitCost: z
+            .number({ message: "Harga satuan harus berupa angka" })
+            .int("Harga satuan harus bilangan bulat")
+            .min(0, "Harga satuan tidak boleh negatif")
+            .max(MAX_UNIT_COST, `Harga satuan maksimal Rp${MAX_UNIT_COST.toLocaleString("id-ID")}`),
         }),
       )
       .min(1, "Minimal satu item")

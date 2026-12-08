@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStocks } from "@/hooks/use-stocks";
 import { getErrorMessage } from "@/lib/apiClient";
-import { formatBranch, formatNumber } from "@/lib/format";
+import { formatBranch, formatNumber, formatRupiah } from "@/lib/format";
 import { StockStatusBadge, stockQtyClass } from "@/components/stocks/stock-list";
 
 /** Stok satu produk di semua cabang aktif (bagian 9: /produk/[id]). */
@@ -14,6 +14,8 @@ export function ProductStockCard({ productId }: { productId: number }) {
   const query = useStocks({ page: 1, pageSize: 100, productId });
   const rows = query.data?.data ?? [];
   const total = rows.reduce((sum, r) => sum + r.qty, 0);
+  const totalValue = rows.reduce((sum, r) => sum + (r.stockValue ?? 0), 0);
+  const hasValue = rows.some((r) => r.stockValue !== undefined);
 
   return (
     <Card>
@@ -44,6 +46,11 @@ export function ProductStockCard({ productId }: { productId: number }) {
                     <span className={stockQtyClass(r.status)}>
                       {formatNumber(r.qty)} {r.product.unit}
                     </span>
+                    {r.stockValue !== undefined && (
+                      <span className="text-muted-foreground tabular-nums">
+                        {formatRupiah(r.stockValue)}
+                      </span>
+                    )}
                     <StockStatusBadge row={r} />
                   </span>
                 </li>
@@ -51,6 +58,13 @@ export function ProductStockCard({ productId }: { productId: number }) {
             </ul>
             <p className="text-sm">
               Total semua cabang: <span className="font-semibold">{formatNumber(total)}</span>
+              {hasValue && (
+                <>
+                  {" "}
+                  · Nilai stok:{" "}
+                  <span className="font-semibold tabular-nums">{formatRupiah(totalValue)}</span>
+                </>
+              )}
             </p>
           </div>
         )}

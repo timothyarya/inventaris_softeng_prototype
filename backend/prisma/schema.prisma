@@ -103,6 +103,7 @@ model Product {
   categoryId Int?     @map("category_id")
   unit       String   @db.VarChar(20)
   minStock   Int      @default(0) @map("min_stock")
+  costPrice  Int      @default(0) @map("cost_price")
   isActive   Boolean  @default(true) @map("is_active")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -148,10 +149,11 @@ model StockIn {
 }
 
 model StockInItem {
-  id        Int @id @default(autoincrement())
-  stockInId Int @map("stock_in_id")
-  productId Int @map("product_id")
+  id        Int  @id @default(autoincrement())
+  stockInId Int  @map("stock_in_id")
+  productId Int  @map("product_id")
   qty       Int
+  unitCost  Int? @map("unit_cost")
 
   stockIn StockIn @relation(fields: [stockInId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id])
@@ -200,6 +202,7 @@ model StockTransferItem {
   qtyApproved  Int? @map("qty_approved")
   qtySent      Int? @map("qty_sent")
   qtyReceived  Int? @map("qty_received")
+  unitCost     Int? @map("unit_cost")
 
   transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
   product  Product       @relation(fields: [productId], references: [id])
@@ -236,6 +239,7 @@ model StockOpnameItem {
   qtySystem   Int     @map("qty_system")
   qtyPhysical Int     @map("qty_physical")
   difference  Int
+  unitCost    Int?    @map("unit_cost")
   remark      String? @db.VarChar(255)
 
   opname  StockOpname @relation(fields: [opnameId], references: [id], onDelete: Cascade)

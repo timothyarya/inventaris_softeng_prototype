@@ -30,7 +30,7 @@ import {
 } from "@/hooks/use-transfers";
 import { getErrorMessage } from "@/lib/apiClient";
 import type { Role } from "@/lib/auth";
-import { formatBranch, formatDateTime, formatNumber } from "@/lib/format";
+import { formatBranch, formatDateTime, formatNumber, formatRupiah } from "@/lib/format";
 import type { TransferDetail } from "@/lib/types";
 import { QtyDialog, type QtyRow } from "./qty-dialog";
 import { RejectDialog } from "./reject-dialog";
@@ -103,6 +103,8 @@ function Content({
   const hasSent = t.items.some((i) => i.qtySent !== null);
   const hasReceived = t.items.some((i) => i.qtyReceived !== null);
   const hasStock = t.items.some((i) => i.warehouseStock !== undefined);
+  const isEstimateStage = isAdmin && (t.status === "DIAJUKAN" || t.status === "DISETUJUI");
+  const showLockedValues = isAdmin && hasSent;
   const totalShortfall = t.items.reduce((sum, i) => sum + (i.shortfall ?? 0), 0);
 
   const run = async (action: () => Promise<unknown>, success: string) => {
@@ -259,8 +261,12 @@ function Content({
         <CardContent className="space-y-3">
           {t.status === "DITERIMA" && totalShortfall > 0 && (
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-              Ada selisih {formatNumber(totalShortfall)} unit antara jumlah dikirim dan diterima.
-              Selisih tidak mengubah stok; dapat dilihat di Laporan Distribusi.
+              Ada selisih {formatNumber(totalShortfall)} unit
+              {isAdmin && t.totalShortfallValue !== undefined && t.totalShortfallValue !== null
+                ? ` senilai ${formatRupiah(t.totalShortfallValue)}`
+                : ""}{" "}
+              antara jumlah dikirim dan diterima. Selisih tidak mengubah stok; dapat dilihat di
+              Laporan Distribusi.
             </p>
           )}
           <div className="overflow-x-auto rounded-lg border">
@@ -274,45 +280,78 @@ function Content({
                   {hasSent && <TableHead className="text-right">Dikirim</TableHead>}
                   {hasReceived && <TableHead className="text-right">Diterima</TableHead>}
                   {hasReceived && <TableHead className="text-right">Selisih</TableHead>}
+                  {isEstimateStage && <TableHead className="text-right">Harga Modal</TableHead>}
+                  {isEstimateStage && <TableHead className="text-right">Estimasi Nilai</TableHead>}
+                  {showLockedValues && <TableHead className="text-right">Harga Satuan</TableHead>}
+                  {showLockedValues && <TableHead className="text-right">Nilai Kirim</TableHead>}
+                  {showLockedValues && hasReceived && (
+                    <TableHead className="text-right">Nilai Diterima</TableHead>
+                  )}
+                  {showLockedValues && hasReceived && (
+                    <TableHead className="text-right">Nilai Selisih</TableHead>
+                  )}
                   {hasStock && <TableHead className="text-right">Stok gudang</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {t.items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-mono text-xs">{item.product.sku}</TableCell>
-                    <TableCell>
-                      {isAdmin ? (
-                        <Link href={`/produk/${item.product.id}`} className="hover:underline">
-                          {item.product.name}
-                        </Link>
-                      ) : (
-                        item.product.name
-                      )}
-                      {!item.product.isActive && (
-                        <span className="text-muted-foreground ml-2 text-xs">(nonaktif)</span>
-                      )}
-                    </TableCell>
-                    {hasRequested && <Qty value={item.qtyRequested} unit={item.product.unit} />}
-                    {hasApproved && <Qty value={item.qtyApproved} unit={item.product.unit} />}
-                    {hasSent && <Qty value={item.qtySent} unit={item.product.unit} />}
-                    {hasReceived && <Qty value={item.qtyReceived} unit={item.product.unit} />}
-                    {hasReceived && (
-                      <TableCell
-                        className={`text-right ${(item.shortfall ?? 0) > 0 ? "font-medium text-amber-700 dark:text-amber-400" : ""}`}
-                      >
-                        {item.qtyReceived === null ? "—" : formatNumber(item.shortfall ?? 0)}
+                {t.items.map((item) => {
+                  const estQty =
+                    t.status === "DISETUJUI" ? (item.qtyApproved ?? 0) : (item.qtyRequested ?? 0);
+                  return (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-mono text-xs">{item.product.sku}</TableCell>
+                      <TableCell>
+                        {isAdmin ? (
+                          <Link href={`/produk/${item.product.id}`} className="hover:underline">
+                            {item.product.name}
+                          </Link>
+                        ) : (
+                          item.product.name
+                        )}
+                        {!item.product.isActive && (
+                          <span className="text-muted-foreground ml-2 text-xs">(nonaktif)</span>
+                        )}
                       </TableCell>
-                    )}
-                    {hasStock && (
-                      <TableCell className="text-right">
-                        {item.warehouseStock === undefined
-                          ? "—"
-                          : `${formatNumber(item.warehouseStock)} ${item.product.unit}`}
-                      </TableCell>
-                    )}
-                  </TableRow>
-                ))}
+                      {hasRequested && <Qty value={item.qtyRequested} unit={item.product.unit} />}
+                      {hasApproved && <Qty value={item.qtyApproved} unit={item.product.unit} />}
+                      {hasSent && <Qty value={item.qtySent} unit={item.product.unit} />}
+                      {hasReceived && <Qty value={item.qtyReceived} unit={item.product.unit} />}
+                      {hasReceived && (
+                        <TableCell
+                          className={`text-right ${(item.shortfall ?? 0) > 0 ? "font-medium text-amber-700 dark:text-amber-400" : ""}`}
+                        >
+                          {item.qtyReceived === null ? "—" : formatNumber(item.shortfall ?? 0)}
+                        </TableCell>
+                      )}
+                      {isEstimateStage && <MoneyCell value={item.estimatedUnitCost} />}
+                      {isEstimateStage && (
+                        <MoneyCell
+                          value={
+                            item.estimatedUnitCost !== undefined
+                              ? estQty * item.estimatedUnitCost
+                              : undefined
+                          }
+                        />
+                      )}
+                      {showLockedValues && <MoneyCell value={item.unitCost} />}
+                      {showLockedValues && <MoneyCell value={item.sentValue} />}
+                      {showLockedValues && hasReceived && <MoneyCell value={item.receivedValue} />}
+                      {showLockedValues && hasReceived && (
+                        <MoneyCell
+                          value={item.shortfallValue}
+                          highlight={(item.shortfallValue ?? 0) > 0}
+                        />
+                      )}
+                      {hasStock && (
+                        <TableCell className="text-right">
+                          {item.warehouseStock === undefined
+                            ? "—"
+                            : `${formatNumber(item.warehouseStock)} ${item.product.unit}`}
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  );
+                })}
               </TableBody>
               <TableFooter>
                 <TableRow>
@@ -326,6 +365,17 @@ function Content({
                   {hasSent && <Total value={t.totalSent} />}
                   {hasReceived && <Total value={t.totalReceived} />}
                   {hasReceived && <Total value={totalShortfall} />}
+                  {isEstimateStage && <TableCell />}
+                  {isEstimateStage && <MoneyTotal value={t.estimatedValue} />}
+                  {showLockedValues && <TableCell />}
+                  {showLockedValues && <MoneyTotal value={t.totalSentValue} />}
+                  {showLockedValues && hasReceived && <MoneyTotal value={t.totalReceivedValue} />}
+                  {showLockedValues && hasReceived && (
+                    <MoneyTotal
+                      value={t.totalShortfallValue}
+                      highlight={(t.totalShortfallValue ?? 0) > 0}
+                    />
+                  )}
                   {hasStock && <TableCell />}
                 </TableRow>
               </TableFooter>
@@ -496,6 +546,38 @@ function Total({ value }: { value: number | null }) {
   return (
     <TableCell className="text-right font-semibold">
       {value === null ? "—" : formatNumber(value)}
+    </TableCell>
+  );
+}
+
+function MoneyCell({
+  value,
+  highlight = false,
+}: {
+  value: number | null | undefined;
+  highlight?: boolean;
+}) {
+  return (
+    <TableCell
+      className={`text-right tabular-nums ${highlight ? "font-medium text-amber-700 dark:text-amber-400" : ""}`}
+    >
+      {value === null || value === undefined ? "—" : formatRupiah(value)}
+    </TableCell>
+  );
+}
+
+function MoneyTotal({
+  value,
+  highlight = false,
+}: {
+  value: number | null | undefined;
+  highlight?: boolean;
+}) {
+  return (
+    <TableCell
+      className={`text-right font-semibold tabular-nums ${highlight ? "text-amber-700 dark:text-amber-400" : ""}`}
+    >
+      {value === null || value === undefined ? "—" : formatRupiah(value)}
     </TableCell>
   );
 }

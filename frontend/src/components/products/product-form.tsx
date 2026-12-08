@@ -19,6 +19,7 @@ export function toProductInput(values: ProductFormValues): ProductInput {
     name: values.name,
     unit: values.unit,
     minStock: values.minStock,
+    costPrice: values.costPrice,
     categoryId: values.categoryId ? Number(values.categoryId) : null,
   };
 }
@@ -46,6 +47,7 @@ export function ProductForm({
       name: product?.name ?? "",
       unit: product?.unit ?? "pcs",
       minStock: product?.minStock ?? 0,
+      costPrice: product?.costPrice ?? 0,
       categoryId: product?.categoryId ? String(product.categoryId) : "",
     },
   });
@@ -113,6 +115,22 @@ export function ProductForm({
           />
         </FormField>
       </div>
+      <FormField
+        label="Harga modal (Rp)"
+        htmlFor="costPrice"
+        error={errors.costPrice?.message}
+        hint="Harga beli acuan per satuan (dalam Rupiah)."
+      >
+        <Input
+          id="costPrice"
+          type="number"
+          min={0}
+          step={1}
+          inputMode="numeric"
+          aria-invalid={errors.costPrice ? true : undefined}
+          {...register("costPrice", { valueAsNumber: true })}
+        />
+      </FormField>
       <div className="flex gap-2">
         <Button type="submit" disabled={pending || (mode === "edit" && !isDirty)}>
           {pending && <Loader2 className="animate-spin" />}

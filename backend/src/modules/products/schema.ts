@@ -16,10 +16,17 @@ const unit = z
   .trim()
   .min(1, "Satuan wajib diisi")
   .max(20, "Satuan maksimal 20 karakter");
+export const MAX_COST_PRICE = 1_000_000_000;
+
 const minStock = z
   .number({ error: "Stok minimum harus berupa angka" })
   .int("Stok minimum harus bilangan bulat")
   .min(0, "Stok minimum tidak boleh negatif");
+const costPrice = z
+  .number({ error: "Harga modal harus berupa angka" })
+  .int("Harga modal harus bilangan bulat")
+  .min(0, "Harga modal tidak boleh negatif")
+  .max(MAX_COST_PRICE, `Harga modal maksimal Rp${MAX_COST_PRICE.toLocaleString("id-ID")}`);
 const categoryId = z
   .number({ error: "Kategori tidak valid" })
   .int("Kategori tidak valid")
@@ -31,6 +38,7 @@ export const createProductSchema = z.object({
   name,
   unit,
   minStock: minStock.default(0),
+  costPrice: costPrice.default(0),
   categoryId: categoryId.optional().transform((v) => v ?? null),
 });
 
@@ -40,6 +48,7 @@ export const updateProductSchema = z
     name: name.optional(),
     unit: unit.optional(),
     minStock: minStock.optional(),
+    costPrice: costPrice.optional(),
     categoryId: categoryId.optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { error: "Tidak ada data yang diubah" });

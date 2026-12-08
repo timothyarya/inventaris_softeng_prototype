@@ -20,6 +20,7 @@ export type BranchDetail = Branch & {
     activeProducts: number;
     productsInStock: number;
     totalQty: number;
+    totalValue: number;
     lowStock: number;
     outOfStock: number;
   };
@@ -51,6 +52,8 @@ export type Product = {
   category: { id: number; name: string } | null;
   unit: string;
   minStock: number;
+  /** Hanya dikirim untuk Owner & Admin Gudang. */
+  costPrice?: number;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -67,11 +70,20 @@ export type StockRow = {
     name: string;
     unit: string;
     minStock: number;
+    /** Hanya dikirim untuk Owner & Admin Gudang. */
+    costPrice?: number;
     isActive: boolean;
     category: string | null;
   };
   qty: number;
+  /** Hanya dikirim untuk Owner & Admin Gudang. */
+  stockValue?: number;
   status: StockStatus;
+};
+
+export type StockListResponse = Paginated<StockRow> & {
+  /** Hanya dikirim untuk Owner & Admin Gudang. */
+  summary?: { totalValue: number };
 };
 
 export type StockInSummary = {
@@ -86,12 +98,15 @@ export type StockInSummary = {
   createdBy: { id: number; name: string };
   itemCount: number;
   totalQty: number;
+  totalCost: number | null;
 };
 
 export type StockInDetail = StockInSummary & {
   items: {
     id: number;
     qty: number;
+    unitCost: number | null;
+    subtotal: number | null;
     product: { id: number; sku: string; name: string; unit: string };
   }[];
 };
@@ -118,6 +133,11 @@ export type TransferSummary = {
   totalRequested: number | null;
   totalSent: number | null;
   totalReceived: number | null;
+  /** Hanya dikirim untuk Owner & Admin Gudang. */
+  estimatedValue?: number | null;
+  totalSentValue?: number | null;
+  totalReceivedValue?: number | null;
+  totalShortfallValue?: number | null;
 };
 
 type UserRef = { id: number; name: string };
@@ -131,6 +151,12 @@ export type TransferItem = {
   qtyReceived: number | null;
   /** qtySent − qtyReceived; null sebelum diterima. */
   shortfall: number | null;
+  /** Hanya untuk Owner/Admin Gudang. */
+  unitCost?: number | null;
+  estimatedUnitCost?: number;
+  sentValue?: number | null;
+  receivedValue?: number | null;
+  shortfallValue?: number | null;
   /** Hanya untuk Owner/Admin Gudang pada status DIAJUKAN/DISETUJUI. */
   warehouseStock?: number;
 };
@@ -166,6 +192,8 @@ export type OpnameSummary = {
   /** Jumlah item yang selisihnya bukan 0. */
   diffItemCount: number;
   totalDifference: number;
+  /** Hanya dikirim untuk Owner & Admin Gudang. */
+  totalDifferenceValue?: number | null;
 };
 
 export type OpnameItem = {
@@ -174,6 +202,9 @@ export type OpnameItem = {
   qtySystem: number;
   qtyPhysical: number;
   difference: number;
+  /** Hanya dikirim untuk Owner & Admin Gudang. */
+  unitCost?: number | null;
+  differenceValue?: number | null;
   remark: string | null;
 };
 
@@ -235,6 +266,7 @@ export type DashboardAdmin = {
     activeBranches: number;
     lowStock: number;
     outOfStock: number;
+    totalStockValue: number;
     pendingRequests: number;
     readyToSend: number;
     pendingOpnames: number;
@@ -280,6 +312,7 @@ export type StockReportRow = {
     name: string;
     unit: string;
     minStock: number;
+    costPrice: number;
     isActive: boolean;
   };
   opening: number;
@@ -289,6 +322,7 @@ export type StockReportRow = {
   transferOut: number;
   opname: number;
   closing: number;
+  closingValue: number;
   /** Menurut stok akhir periode. */
   status: StockStatus;
 };
@@ -297,7 +331,7 @@ export type StockReport = {
   from: string;
   to: string;
   branch: BranchRef | null;
-  summary: { rowCount: number; lowStock: number; outOfStock: number };
+  summary: { rowCount: number; lowStock: number; outOfStock: number; totalClosingValue: number };
   rows: StockReportRow[];
 };
 
@@ -310,11 +344,17 @@ export type DistributionRow = {
   qtyReceived: number;
   /** Hanya dari transfer berstatus DITERIMA. */
   shortfall: number;
+  sentValue: number;
+  receivedValue: number;
+  shortfallValue: number;
   items: {
     product: { id: number; sku: string; name: string; unit: string };
     qtySent: number;
     qtyReceived: number;
     shortfall: number;
+    sentValue: number;
+    receivedValue: number;
+    shortfallValue: number;
   }[];
 };
 
@@ -322,7 +362,15 @@ export type DistributionReport = {
   from: string;
   to: string;
   branch: BranchRef | null;
-  totals: { transferCount: number; qtySent: number; qtyReceived: number; shortfall: number };
+  totals: {
+    transferCount: number;
+    qtySent: number;
+    qtyReceived: number;
+    shortfall: number;
+    sentValue: number;
+    receivedValue: number;
+    shortfallValue: number;
+  };
   rows: DistributionRow[];
   requestStatus: { status: TransferStatus; count: number }[];
   requestTotal: number;

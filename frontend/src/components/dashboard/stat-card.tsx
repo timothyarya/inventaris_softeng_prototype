@@ -23,18 +23,20 @@ export function StatCard({
 }: {
   label: string;
   hint?: string;
-  value: number;
+  value: number | string;
   icon: LucideIcon;
   tone?: Tone;
   testId: string;
 }) {
+  const display = typeof value === "number" ? formatNumber(value) : value;
+  const sizeClass = typeof value === "string" ? "text-lg sm:text-xl" : "text-2xl";
   return (
     <Card size="sm" data-testid={testId}>
       <div className="flex items-start justify-between gap-3 px-(--card-spacing)">
         <div className="min-w-0 space-y-1">
           <p className="text-muted-foreground text-sm">{label}</p>
-          <p className="text-2xl font-semibold tabular-nums" data-slot="stat-value">
-            {formatNumber(value)}
+          <p className={`${sizeClass} font-semibold tabular-nums`} data-slot="stat-value">
+            {display}
           </p>
           {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
         </div>

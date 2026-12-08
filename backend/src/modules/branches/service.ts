@@ -52,7 +52,10 @@ export async function listBranches(query: ListBranchesQuery) {
 async function stockSummary(branchId: number) {
   const [products, stocks] = await Promise.all([
     prisma.product.findMany({ where: { isActive: true }, select: { id: true, minStock: true } }),
-    prisma.branchStock.findMany({ where: { branchId }, select: { productId: true, qty: true } }),
+    prisma.branchStock.findMany({
+      where: { branchId },
+      select: { productId: true, qty: true, product: { select: { costPrice: true } } },
+    }),
   ]);
   const qtyByProduct = new Map(stocks.map((s) => [s.productId, s.qty]));
   const statuses = products.map((p) => stockStatus(qtyByProduct.get(p.id) ?? 0, p.minStock, true));
@@ -62,6 +65,7 @@ async function stockSummary(branchId: number) {
     activeProducts: products.length,
     productsInStock: stocks.filter((s) => s.qty > 0).length,
     totalQty: stocks.reduce((sum, s) => sum + s.qty, 0),
+    totalValue: stocks.reduce((sum, s) => sum + s.qty * s.product.costPrice, 0),
     lowStock,
     outOfStock,
   };

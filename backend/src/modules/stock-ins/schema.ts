@@ -7,6 +7,8 @@ import { paginationQuery } from "../../utils/pagination";
 export const MAX_ITEM_QTY = 1_000_000;
 /** Batas jumlah baris item per dokumen, agar satu transaksi tetap wajar. */
 export const MAX_ITEMS = 200;
+/** Batas harga satuan (Rp1 miliar). */
+export const MAX_UNIT_COST = 1_000_000_000;
 
 const dateString = (label: string) =>
   z
@@ -23,6 +25,12 @@ const itemSchema = z.object({
     .int("Qty harus bilangan bulat")
     .min(1, "Qty harus lebih dari 0")
     .max(MAX_ITEM_QTY, `Qty maksimal ${MAX_ITEM_QTY.toLocaleString("id-ID")} per item`),
+  unitCost: z
+    .number({ error: "Harga satuan harus berupa angka" })
+    .int("Harga satuan harus bilangan bulat")
+    .min(0, "Harga satuan tidak boleh negatif")
+    .max(MAX_UNIT_COST, `Harga satuan maksimal Rp${MAX_UNIT_COST.toLocaleString("id-ID")}`)
+    .optional(),
 });
 
 export const createStockInSchema = z
@@ -38,6 +46,7 @@ export const createStockInSchema = z
       .max(150, "Nama supplier maksimal 150 karakter"),
     invoiceNo: optionalText(50, "No. faktur"),
     note: optionalText(2000, "Catatan"),
+    updateProductCost: z.boolean().default(true),
     items: z
       .array(itemSchema, { error: "Item wajib diisi" })
       .min(1, "Minimal satu item")

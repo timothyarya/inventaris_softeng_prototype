@@ -23,7 +23,7 @@ import {
   useUpdateBranch,
 } from "@/hooks/use-branches";
 import { getErrorMessage } from "@/lib/apiClient";
-import { formatBranch, formatNumber } from "@/lib/format";
+import { formatBranch, formatNumber, formatRupiah } from "@/lib/format";
 import type { BranchDetail as BranchDetailData } from "@/lib/types";
 import { branchEditSchema, emptyToNull, type BranchEditValues } from "./branch-schema";
 
@@ -220,6 +220,7 @@ function BranchDetailView({ branch }: { branch: BranchDetailData }) {
                 <Stat label="Produk aktif" value={summary.activeProducts} />
                 <Stat label="Produk ada stok" value={summary.productsInStock} />
                 <Stat label="Total qty" value={summary.totalQty} />
+                <Stat label="Total nilai stok" value={formatRupiah(summary.totalValue)} />
                 <Stat
                   label="Stok menipis"
                   value={summary.lowStock}
@@ -307,7 +308,15 @@ function BranchDetailView({ branch }: { branch: BranchDetailData }) {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: number; tone?: "yellow" | "red" }) {
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number | string;
+  tone?: "yellow" | "red";
+}) {
   const color =
     tone === "red"
       ? "text-destructive"
@@ -317,7 +326,9 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: "ye
   return (
     <div>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className={`text-xl font-semibold ${color}`}>{formatNumber(value)}</dd>
+      <dd className={`text-xl font-semibold tabular-nums ${color}`}>
+        {typeof value === "number" ? formatNumber(value) : value}
+      </dd>
     </div>
   );
 }

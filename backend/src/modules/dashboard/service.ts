@@ -126,6 +126,17 @@ async function distribution(branchId: number | null) {
   };
 }
 
+async function totalStockValue(branchId: number | null): Promise<number> {
+  const branchCond = branchId !== null ? Prisma.sql`b.id = ${branchId}` : Prisma.sql`b.is_active`;
+  const rows = await prisma.$queryRaw<{ total_value: bigint | string }[]>`
+    SELECT COALESCE(SUM(bs.qty::bigint * p.cost_price::bigint), 0)::bigint AS total_value
+    FROM branch_stocks bs
+    JOIN branches b ON b.id = bs.branch_id
+    JOIN products p ON p.id = bs.product_id
+    WHERE ${branchCond} AND bs.qty > 0`;
+  return Number(rows[0]?.total_value ?? 0);
+}
+
 async function adminDashboard(branchId: number | null) {
   let branch: { id: number; code: string; name: string; isMain: boolean } | null = null;
   if (branchId !== null) {
@@ -143,6 +154,7 @@ async function adminDashboard(branchId: number | null) {
     activeProducts,
     activeBranches,
     problems,
+    stockValue,
     pendingRequests,
     readyToSend,
     pendingOpnames,
@@ -152,6 +164,7 @@ async function adminDashboard(branchId: number | null) {
     prisma.product.count({ where: { isActive: true } }),
     prisma.branch.count({ where: { isActive: true } }),
     stockProblems(branchId),
+    totalStockValue(branchId),
     prisma.stockTransfer.count({ where: { ...transferWhere, status: "DIAJUKAN" } }),
     prisma.stockTransfer.count({ where: { ...transferWhere, status: "DISETUJUI" } }),
     prisma.stockOpname.count({
@@ -169,6 +182,7 @@ async function adminDashboard(branchId: number | null) {
       activeBranches,
       lowStock: problems.lowStock,
       outOfStock: problems.outOfStock,
+      totalStockValue: stockValue,
       pendingRequests,
       readyToSend,
       pendingOpnames,
