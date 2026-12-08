@@ -6,6 +6,7 @@ import { app } from "./app";
 const server = app.listen(env.PORT, () => {
   console.log(`Backend berjalan di http://localhost:${env.PORT}`);
 });
+server.ref()
 
 async function shutdown(signal: string) {
   console.log(`${signal} diterima, menutup server...`);
